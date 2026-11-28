@@ -114,6 +114,12 @@ function matchScore(item, query) {
   const needle = searchable(query);
   if (!needle) return item.defaultRank ?? 10;
   const haystack = item.searchText;
+  if (item.type === "town" || item.type === "region") {
+    const typedName = normalizeSearch(query);
+    const names = [item.nameAr, item.nameEn].filter(Boolean).map(normalizeSearch);
+    if (names.includes(typedName)) return 150;
+    if (names.some(name => name.startsWith(typedName))) return 130;
+  }
   if (haystack === needle) return 120;
   if (haystack.startsWith(needle)) return 100;
   if (item.type === "provided-item" && needle.includes(haystack)) return 92;
@@ -129,7 +135,7 @@ function ranked(items, query, limit = 8) {
     .map(item => ({ item, score:matchScore(item, query) }))
     .filter(entry => entry.score > 0)
     .sort((a, b) => b.score - a.score || (a.item.typeRank ?? 9) - (b.item.typeRank ?? 9) || itemName(a.item).localeCompare(itemName(b.item), language()))
-    .slice(0, limit)
+    .filter((entry, index) => index < limit || entry.score >= 130)
     .map(entry => entry.item);
 }
 
