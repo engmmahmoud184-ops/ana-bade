@@ -12,6 +12,7 @@ const serviceList = document.querySelector("#service-suggestions");
 const locationList = document.querySelector("#location-suggestions");
 const status = document.querySelector("#smart-search-status");
 const submitButton = document.querySelector("#smart-search-submit");
+const mobileSearchQuery = window.matchMedia("(max-width: 42rem)");
 
 const categoryAliases = {
   "food-restaurants":"مطعم مطاعم اكل أكل طعام وجبات توصيل restaurant restaurants food delivery",
@@ -144,14 +145,65 @@ function locationTypeLabel(type) {
   return (language() === "en" ? en : ar)[type];
 }
 
+function syncMobileSearchViewport() {
+  if (!mobileSearchQuery.matches) return;
+  const viewport = window.visualViewport;
+  const visibleHeight = viewport?.height || window.innerHeight;
+  const keyboardOffset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+  document.documentElement.style.setProperty("--search-visible-height", `${visibleHeight}px`);
+  document.documentElement.style.setProperty("--search-keyboard-offset", `${keyboardOffset}px`);
+}
+
+function updateMobileSearchState() {
+  const hasOpenSheet = mobileSearchQuery.matches && (!serviceList.hidden || !locationList.hidden);
+  document.body.classList.toggle("search-sheet-open", hasOpenSheet);
+  form.classList.toggle("has-mobile-sheet", hasOpenSheet);
+  if (hasOpenSheet) syncMobileSearchViewport();
+}
+
 function setExpanded(input, list, expanded) {
+  if (expanded && mobileSearchQuery.matches) {
+    const otherList = list === serviceList ? locationList : serviceList;
+    const otherInput = list === serviceList ? locationInput : serviceInput;
+    otherList.hidden = true;
+    otherInput.setAttribute("aria-expanded", "false");
+    otherInput.removeAttribute("aria-activedescendant");
+  }
   input.setAttribute("aria-expanded", String(expanded));
   list.hidden = !expanded;
+  list.classList.toggle("is-mobile-open", expanded && mobileSearchQuery.matches);
   if (!expanded) input.removeAttribute("aria-activedescendant");
+  updateMobileSearchState();
+}
+
+function mobileSuggestionsHeader(input, list, kind) {
+  const header = document.createElement("li");
+  header.className = "mobile-suggestions-head";
+  header.setAttribute("role", "presentation");
+  const copy = document.createElement("span");
+  const title = document.createElement("b");
+  const query = document.createElement("small");
+  title.textContent = kind === "service"
+    ? (language() === "en" ? "What do you need?" : "شو بدّك؟")
+    : (language() === "en" ? "Where do you need it?" : "وين بدّك؟");
+  query.textContent = input.value.trim() || (language() === "en" ? "Start typing to see suggestions" : "بلّش كتابة لتظهر الاقتراحات");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.setAttribute("aria-label", language() === "en" ? "Close suggestions" : "إغلاق الاقتراحات");
+  close.textContent = "×";
+  close.addEventListener("pointerdown", event => event.preventDefault());
+  close.addEventListener("click", () => {
+    setExpanded(input, list, false);
+    input.blur();
+  });
+  copy.append(title, query);
+  header.append(copy, close);
+  return header;
 }
 
 function renderSuggestions(input, list, items, kind) {
   list.replaceChildren();
+  list.append(mobileSuggestionsHeader(input, list, kind));
   if (!items.length) {
     const empty = document.createElement("li");
     empty.className = "smart-suggestion-empty";
@@ -240,6 +292,18 @@ function bindCombobox(input, list, kind) {
   });
   input.addEventListener("blur", () => window.setTimeout(() => setExpanded(input, list, false), 120));
 }
+
+mobileSearchQuery.addEventListener("change", () => {
+  if (!mobileSearchQuery.matches) {
+    document.body.classList.remove("search-sheet-open");
+    form.classList.remove("has-mobile-sheet");
+    serviceList.classList.remove("is-mobile-open");
+    locationList.classList.remove("is-mobile-open");
+  }
+  updateMobileSearchState();
+});
+window.visualViewport?.addEventListener("resize", syncMobileSearchViewport);
+window.visualViewport?.addEventListener("scroll", syncMobileSearchViewport);
 
 function resolveTyped(kind) {
   const input = kind === "service" ? serviceInput : locationInput;
