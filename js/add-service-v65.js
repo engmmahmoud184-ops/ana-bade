@@ -2,7 +2,7 @@ import { getActiveRegions } from "./services/regions-service.js";
 import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
-import { submitProviderRequest } from "./services/provider-requests-service.js?v=9.9.0";
+import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.5";
 import { createPaymentIdentity } from "./payment-reference.js";
 
 const form = document.querySelector("#provider-form");

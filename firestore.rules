@@ -57,7 +57,7 @@ service cloud.firestore {
     }
     match /providerRequests/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','feeUsd','listingYears','paymentStatus','description','providedItems','imageUrl','imagePath','status','source','createdAt'])
-        && request.resource.data.keys().hasAll(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','feeUsd','listingYears','paymentStatus','description','imageUrl','imagePath','status','source','createdAt'])
+        && request.resource.data.keys().hasAll(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','listingYears','paymentStatus','description','imageUrl','imagePath','status','source','createdAt'])
         && request.resource.data.status == 'pending' && request.resource.data.source == 'website'
         && request.resource.data.createdAt == request.time
         && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
@@ -74,7 +74,9 @@ service cloud.firestore {
         && request.resource.data.referralCode is string && request.resource.data.referralCode.size() <= 40
         && request.resource.data.paymentReference is string && request.resource.data.paymentReference.size() >= 15 && request.resource.data.paymentReference.size() <= 120
         && request.resource.data.paymentDescription is string && request.resource.data.paymentDescription.size() >= 10 && request.resource.data.paymentDescription.size() <= 300
-        && request.resource.data.feeUsd == 10 && request.resource.data.listingYears == 3 && request.resource.data.paymentStatus == 'awaiting_review'
+        // Older forms send the previous fee. New forms omit it.
+        && (!request.resource.data.keys().hasAny(['feeUsd']) || request.resource.data.feeUsd == 10)
+        && request.resource.data.listingYears == 3 && request.resource.data.paymentStatus == 'awaiting_review'
         && request.resource.data.description is string && request.resource.data.description.size() <= 600
         && (!request.resource.data.keys().hasAny(['providedItems']) || validProvidedItems(request.resource.data.providedItems))
         && request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 1500
