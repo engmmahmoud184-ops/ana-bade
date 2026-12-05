@@ -113,11 +113,14 @@ if (!providerId) {
 } else {
   try {
     const provider = await getProviderById(providerId);
-    if (!provider || !provider.isActive) throw new Error("Provider not found");
-    const resolvedTownId = townId || provider.townId;
+    if (!provider || (!provider.isActive && params.get("preview") !== "admin")) {
+      throw new Error("profile-unpublished");
+    }
+    const resolvedTownId = provider.townId || townId;
+    const specialtyIds = Array.isArray(provider.specialtyIds) ? provider.specialtyIds : [];
     const [town, specialties] = await Promise.all([
-      getTownById(resolvedTownId),
-      Promise.all((provider.specialtyIds || []).map(getSpecialtyById))
+      resolvedTownId ? getTownById(resolvedTownId).catch(() => null) : null,
+      Promise.all(specialtyIds.filter(id => typeof id === "string" && id).map(id => getSpecialtyById(id).catch(() => null)))
     ]);
     const selectedSpecialty = specialties.find(item => item?.id === specialtyId) || specialties.find(Boolean);
     const resultsUrl = townId && categoryId
@@ -231,7 +234,11 @@ if (!providerId) {
     loading.hidden = true;
     profile.hidden = false;
   } catch (error) {
+    if (error.message === "profile-unpublished") {
+      showNotice(loading, "هذا البروفايل غير منشور.", "يمكن للإدارة فتح المعاينة من قائمة المسجّلين.", true);
+    } else {
     console.error(error);
     showNotice(loading, "تعذّر فتح البروفايل.", "قد يكون مقدّم الخدمة غير متاح أو أن الاتصال تعذّر.", true);
+    }
   }
 }

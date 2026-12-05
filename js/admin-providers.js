@@ -123,7 +123,7 @@ function renderProviders() {
     );
     const actions = make("div", "registered-actions");
     const profileLink = make("a", null, "عرض البروفايل");
-    profileLink.href = `provider.html?id=${encodeURIComponent(item.id)}`;
+    profileLink.href = `provider.html?id=${encodeURIComponent(item.id)}&preview=admin`;
     profileLink.target = "_blank";
     profileLink.rel = "noopener";
     actions.append(
