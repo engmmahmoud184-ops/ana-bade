@@ -1,8 +1,8 @@
-import { getActiveTownsByRegion, getTownById } from "./services/towns-service.js";
+import { getAllActiveTowns, getTownById } from "./services/towns-service.js";
 import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
-import { getActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
+import { getActiveProviders, getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { normalizeSearch, showNotice } from "./ui.js";
 
@@ -89,13 +89,22 @@ if ((!townId && !regionId) || !categoryId) {
       regionalSearch ? getRegionById(regionId) : getTownById(townId),
       getCategoryById(categoryId),
       specialtyId ? getSpecialtyById(specialtyId) : null,
-      regionalSearch ? getActiveTownsByRegion(regionId) : []
+      regionalSearch ? getAllActiveTowns() : []
     ]);
     if (!place || !category || (specialtyId && !specialty)) throw new Error("Selection not found");
-    const towns = regionalSearch ? regionTowns : [place];
+    const towns = regionalSearch
+      ? regionTowns.filter(town => town.regionId === regionId)
+        .sort((a, b) => localizedName(a).localeCompare(localizedName(b), isEnglish() ? "en" : "ar"))
+      : [place];
     const townByVariant = new Map(towns.flatMap(town => townIdVariants(town).map(id => [id, town])));
-    const allProviders = (await getActiveProviders({ townIds: [...townByVariant.keys()], categoryId, specialtyId }))
-      .filter(provider => !regionalSearch || !provider.regionId || provider.regionId === regionId);
+    const allProviders = regionalSearch
+      ? (await getAllActiveProviders()).filter(provider =>
+        townByVariant.has(provider.townId) &&
+        (!provider.regionId || provider.regionId === regionId) &&
+        provider.categoryId === categoryId &&
+        (!specialtyId || (Array.isArray(provider.specialtyIds) && provider.specialtyIds.includes(specialtyId))))
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"))
+      : await getActiveProviders({ townIds: [...townByVariant.keys()], categoryId, specialtyId });
     const serviceLabel = localizedName(specialty || category);
     const townSearch = new URLSearchParams({ region: regionalSearch ? regionId : place.regionId, category: categoryId });
     if (specialtyId) townSearch.set("specialty", specialtyId);
