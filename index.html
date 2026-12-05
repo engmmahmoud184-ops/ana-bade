@@ -9,7 +9,7 @@
   <title>أنا بدي | Ana Bade</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/styles.css?v=7.3.0">
-  <link rel="stylesheet" href="css/redesign.css?v=10.1.1"><link rel="stylesheet" href="css/action-illustrations.css?v=2">
+  <link rel="stylesheet" href="css/redesign.css?v=10.1.1"><link rel="stylesheet" href="css/action-illustrations.css?v=3">
   <style id="homepage-critical">
     .live-stats{display:grid!important;grid-template-columns:1.25fr 1fr 1fr!important;gap:.8rem!important;margin:0 0 1.5rem!important}.live-stats-intro,.live-stats article{display:flex!important;min-height:5.6rem!important;padding:1rem 1.15rem!important;align-items:center!important;gap:.85rem!important;background:#fff!important;border:1px solid #dce8e0!important;border-radius:1rem!important}.live-stats-intro{color:#fff!important;background:linear-gradient(135deg,#034b33,#087a3f)!important}.live-stats-intro div,.live-stats article div{display:flex!important;flex-direction:column!important}.live-stats article strong{color:#034b33!important;font-size:clamp(1.35rem,3vw,1.85rem)!important}
     .popular-services{margin:0 0 3.5rem!important;padding:clamp(1.35rem,4vw,2.2rem)!important;background:linear-gradient(145deg,#f0f8f2,#fff)!important;border:1px solid #d6e8dc!important;border-radius:1.5rem!important;box-shadow:0 1rem 2.8rem rgba(3,75,51,.07)!important}
@@ -45,21 +45,18 @@
 
     <section class="smart-search" aria-labelledby="smart-search-title">
       <div class="smart-search-copy">
-        <p class="eyebrow">أسرع طريق للخدمة المناسبة</p>
         <h2 id="smart-search-title">شو بدّك اليوم؟</h2>
         <p>اكتب مهنة أو اختصاص وحدّد وين بدّك ياه.</p>
       </div>
       <form id="smart-search-form" class="smart-search-form" novalidate>
         <div class="search-sentence">
-          <strong class="sentence-word">بدي</strong>
           <div class="smart-combobox">
-            <label class="visually-hidden" for="service-search">الخدمة أو الاختصاص</label>
+            <label class="search-field-label search-field-service" for="service-search">الخدمة أو الاختصاص</label>
             <input id="service-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="service-suggestions" autocomplete="off" placeholder="مطعم، أستاذ رياضيات أو محل لابتوبات">
             <ul id="service-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
           </div>
-          <strong class="sentence-word">بـ</strong>
           <div class="smart-combobox">
-            <label class="visually-hidden" for="location-search">المنطقة أو البلدة</label>
+            <label class="search-field-label search-field-location" for="location-search">المنطقة أو البلدة</label>
             <input id="location-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-suggestions" autocomplete="off" placeholder="المرج، زحلة أو بيروت">
             <ul id="location-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
           </div>
