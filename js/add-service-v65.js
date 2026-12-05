@@ -150,9 +150,32 @@ category.addEventListener("change", async () => {
   catch { setOptions(specialty, [], "تعذر تحميل الاختصاصات"); }
 });
 
+const websiteInput = document.querySelector("#business-website");
+websiteInput.addEventListener("input", () => websiteInput.setCustomValidity(""));
+
+function normalizeWebsite(value) {
+  const input = value.trim();
+  if (!input) return "";
+  const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+  if (/\s/.test(input) || !url.hostname.includes(".") || url.username || url.password || url.href.length > 500) {
+    throw new Error("Invalid website");
+  }
+  return url.href;
+}
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (document.querySelector("#company-site-trap").value) return;
+  let websiteUrl;
+  try {
+    websiteUrl = normalizeWebsite(websiteInput.value);
+  } catch {
+    websiteInput.setCustomValidity(document.documentElement.lang === "en"
+      ? "Enter a valid website, such as www.example.com."
+      : "أدخل عنوان موقع صالح، مثل www.example.com.");
+    websiteInput.reportValidity();
+    return;
+  }
   if (providedItemInput.value.trim() && !addProvidedItem()) {
     providedItemInput.focus();
     return;
@@ -165,7 +188,7 @@ form.addEventListener("submit", async event => {
       categoryId:category.value, specialtyId:specialty.value,
       phone:document.querySelector("#phone").value, whatsapp:document.querySelector("#whatsapp").value,
       address:document.querySelector("#address").value, googleMapsUrl:document.querySelector("#google-maps-url").value,
-      websiteUrl:document.querySelector("#business-website").value, email:document.querySelector("#business-email").value,
+      websiteUrl, email:document.querySelector("#business-email").value,
       facebookUrl:document.querySelector("#facebook-url").value, instagramUrl:document.querySelector("#instagram-url").value,
       youtubeUrl:document.querySelector("#youtube-url").value, tiktokUrl:document.querySelector("#tiktok-url").value,
       referralCode:document.querySelector("#referral-code").value, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
