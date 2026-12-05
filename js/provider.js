@@ -1,7 +1,7 @@
 import { getProviderById } from "./services/providers-service.js";
 import { getTownById } from "./services/towns-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
-import { mapsHref, phoneHref, whatsappHref } from "./contact-links.js";
+import { phoneHref, whatsappHref } from "./contact-links.js";
 import { showNotice } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
@@ -13,6 +13,7 @@ const loading = document.querySelector("#profile-loading");
 const profile = document.querySelector("#provider-profile");
 const localizedName = item => window.AnaBadeI18n?.name(item) || item?.nameAr || item?.nameEn || "";
 const isEnglish = () => window.AnaBadeI18n?.language() === "en";
+const optionalText = value => typeof value === "string" ? value.trim() : "";
 
 function addAction(container, label, href, className, icon = "", external = false) {
   if (!href) return;
@@ -135,8 +136,14 @@ if (!providerId) {
     }
     document.querySelector("#profile-name").textContent = providerName;
     document.querySelector("#profile-specialty").textContent = specialtyLabel;
-    document.querySelector("#profile-location").textContent = [localizedName(town), provider.address].filter(Boolean).join(" · ");
-    document.querySelector("#profile-description").textContent = provider.description || (isEnglish() ? "Contact the provider directly for more information." : "تواصل مباشرةً مع مقدّم الخدمة للحصول على مزيد من المعلومات.");
+    const address = optionalText(provider.address);
+    const description = optionalText(provider.description);
+    const locationLabel = [localizedName(town), address].filter(Boolean).join(" · ");
+    const locationLine = document.querySelector("#profile-location");
+    locationLine.textContent = locationLabel;
+    locationLine.hidden = !locationLabel;
+    document.querySelector("#profile-description").textContent = description;
+    document.querySelector(".profile-about").hidden = !description;
     const offerings = Array.isArray(provider.providedItems)
       ? provider.providedItems.filter(item => typeof item === "string" && item.trim()).slice(0, 10)
       : [];
@@ -173,9 +180,9 @@ if (!providerId) {
     });
     document.querySelector("#profile-verified").hidden = !provider.isVerified;
     document.querySelector("#report-profile-link").href = `contact.html?provider=${encodeURIComponent(providerId)}&pageUrl=${encodeURIComponent(shareUrl)}`;
-    if (provider.address) {
+    if (address) {
       document.querySelector("#profile-address-block").hidden = false;
-      document.querySelector("#profile-address").textContent = provider.address;
+      document.querySelector("#profile-address").textContent = address;
     }
     const tags = document.querySelector("#profile-specialties");
     specialties.filter(Boolean).forEach(item => { const tag = document.createElement("span"); tag.textContent = localizedName(item); tags.append(tag); });
@@ -184,7 +191,8 @@ if (!providerId) {
     const socialLinks = document.querySelector("#profile-social-links");
     let onlineLinkCount = 0;
     onlineLinkCount += addOnlineLink(webLinks, { label:"زيارة الموقع الإلكتروني", href:provider.websiteUrl, icon:onlineIcons.website, className:"website-link" }) ? 1 : 0;
-    onlineLinkCount += addOnlineLink(webLinks, { label:provider.email || "إرسال بريد إلكتروني", href:provider.email ? `mailto:${provider.email}` : "", icon:onlineIcons.email, className:"email-link" }) ? 1 : 0;
+    const email = optionalText(provider.email);
+    onlineLinkCount += addOnlineLink(webLinks, { label:email, href:email ? `mailto:${email}` : "", icon:onlineIcons.email, className:"email-link" }) ? 1 : 0;
     [
       ["فيسبوك", provider.facebookUrl, "facebook"],
       ["إنستغرام", provider.instagramUrl, "instagram"],
@@ -194,6 +202,8 @@ if (!providerId) {
       if (addOnlineLink(socialLinks, { label, href, icon:onlineIcons[platform], className:`social-${platform}` })) onlineLinkCount += 1;
     });
     document.querySelector("#profile-online-block").hidden = onlineLinkCount === 0;
+    webLinks.hidden = !webLinks.children.length;
+    socialLinks.hidden = !socialLinks.children.length;
 
     const sameAs = [provider.facebookUrl, provider.instagramUrl, provider.youtubeUrl, provider.tiktokUrl].filter(Boolean);
     const structuredData = {
@@ -209,13 +219,15 @@ if (!providerId) {
     document.head.append(jsonLd);
     const actions = document.querySelector("#profile-actions");
     const callUrl = phoneHref(provider.phone);
-    const whatsappUrl = whatsappHref(provider.whatsapp || provider.phone);
+    const whatsappUrl = whatsappHref(provider.whatsapp);
     addAction(actions, "مراسلة واتساب", whatsappUrl, "whatsapp-button", whatsappIcon, true);
     addAction(actions, "اتصل الآن", callUrl, "call-button", phoneIcon);
-    addAction(actions, "فتح الموقع", provider.googleMapsUrl || mapsHref(provider.address, town?.nameAr), "map-button", mapIcon, true);
+    const mapUrl = optionalText(provider.googleMapsUrl);
+    if (/^https?:\/\//i.test(mapUrl)) addAction(actions, "فتح الموقع", mapUrl, "map-button", mapIcon, true);
     const mobileActions = document.querySelector("#profile-mobile-actions");
     addAction(mobileActions, "مراسلة واتساب", whatsappUrl, "whatsapp-button", whatsappIcon, true);
     addAction(mobileActions, "اتصل الآن", callUrl, "call-button", phoneIcon);
+    mobileActions.hidden = !mobileActions.children.length;
     loading.hidden = true;
     profile.hidden = false;
   } catch (error) {
