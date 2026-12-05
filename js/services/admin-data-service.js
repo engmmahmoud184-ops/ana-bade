@@ -8,6 +8,7 @@ export async function getAllProvidersAdmin(){ return sortArabic(await allDocs("p
 export async function getAllRegionsAdmin(){ return sortArabic(await allDocs("regions")); }
 export async function getAllTownsAdmin(){ return sortArabic(await allDocs("towns")); }
 export async function getAllCategoriesAdmin(){ return sortArabic(await allDocs("categories")); }
+export async function getAllSpecialtiesAdmin(){ return sortArabic(await allDocs("specialties")); }
 
 export function updateProviderAdmin(id,data){ return updateDoc(doc(db,"providers",id),{...data,updatedAt:serverTimestamp()}); }
 export function updateRegionAdmin(id,data){ return updateDoc(doc(db,"regions",id),data); }
