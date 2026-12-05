@@ -16,10 +16,105 @@
   :is(.home-page,.public-inner-page) :is(.main-nav .nav-icon,.site-header .header-cta-icon) { width:1.3rem;height:1.3rem;flex-basis:1.3rem; }
 }
 
-.trust-strip .benefit-illustration {
+:is(.trust-strip,.steps-list,.freelancer-spotlight) .benefit-illustration {
   background: url("../assets/home-benefit-illustrations.png") var(--benefit-position) / 200% 200% no-repeat;
   border-radius: 0;
 }
 .benefit-local { --benefit-position: 0% 0%; }
 .benefit-reviewed { --benefit-position: 100% 0%; }
 .benefit-contact { --benefit-position: 0% 100%; }
+
+.site-header .language-toggle::before {
+  content: "🌐" / "";
+  display: inline-block;
+  margin-inline-end: .3em;
+  font-size: 1em;
+  line-height: 1;
+}
+
+.home-page .site-footer .footer-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.home-page .site-footer .footer-cta::before {
+  content: "";
+  inline-size: 1.65rem;
+  block-size: 1.65rem;
+  flex: 0 0 1.65rem;
+  background: url("../assets/home-action-illustrations.png") 0% 100% / 200% 200% no-repeat;
+}
+
+.steps-list .step-illustration {
+  display: block;
+  inline-size: 3rem;
+  block-size: 3rem;
+  flex: 0 0 3rem;
+}
+
+.steps-list .step-services {
+  background: url("../assets/home-action-illustrations.png") 0% 0% / 200% 200% no-repeat;
+}
+
+.freelancer-spotlight {
+  color: var(--ink);
+  background: linear-gradient(145deg, #fff, #eff7f1);
+  border-color: var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.freelancer-spotlight #freelancer-title {
+  max-width: 22ch;
+  color: var(--ink);
+  font-size: clamp(1.65rem, 3vw, 2.55rem);
+}
+
+.freelancer-spotlight .freelancer-spotlight-copy > :is(p,small) {
+  color: var(--muted);
+}
+
+.freelancer-spotlight li .benefit-illustration {
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: 0 0 2.35rem;
+}
+
+.freelancer-spotlight .freelancer-spotlight-media::after {
+  display: none;
+}
+
+.freelancer-spotlight .freelancer-cta {
+  position: static;
+  width: fit-content;
+  max-width: 100%;
+  color: #fff;
+  background: var(--brand);
+  border: 0;
+  border-radius: .8rem;
+  box-shadow: none;
+  transform: none;
+}
+
+.freelancer-spotlight .freelancer-cta:hover {
+  background: var(--brand-hover);
+}
+
+.freelancer-spotlight .freelancer-cta:focus-visible {
+  outline-color: var(--brand);
+}
+
+.freelancer-spotlight .freelancer-spotlight-copy > small {
+  margin-block-start: .65rem;
+}
+
+@media (min-width: 48.01rem) {
+  .freelancer-spotlight .freelancer-spotlight-media {
+    height: auto;
+    min-height: 25rem;
+  }
+}
+
+@media (max-width: 34rem) {
+  .freelancer-spotlight .freelancer-cta { width: 100%; }
+}
