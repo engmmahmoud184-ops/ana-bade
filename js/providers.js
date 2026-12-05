@@ -1,12 +1,15 @@
-import { getTownById } from "./services/towns-service.js";
+import { getActiveTownsByRegion, getTownById } from "./services/towns-service.js";
+import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
-import { getActiveProviders } from "./services/providers-service.js?v=9.9.0";
+import { getActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { normalizeSearch, showNotice } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const townId = params.get("town");
+const regionId = params.get("region");
+const regionalSearch = Boolean(regionId && !townId);
 const categoryId = params.get("category");
 const specialtyId = params.get("specialty");
 const searchTerm = String(params.get("term") || "").trim().slice(0, 40);
@@ -78,69 +81,122 @@ function createGeneratedLogo(element, name, service) {
   element.append(mark, title, subtitle);
 }
 
-if (!townId || !categoryId) {
+if ((!townId && !regionId) || !categoryId) {
   showNotice(container, "الاختيارات غير مكتملة.", "ارجع واختر الفئة والمنطقة والبلدة أولاً.", true);
 } else {
   try {
-    const [town, category, specialty] = await Promise.all([
-      getTownById(townId), getCategoryById(categoryId), specialtyId ? getSpecialtyById(specialtyId) : Promise.resolve(null)
+    const [place, category, specialty, regionTowns] = await Promise.all([
+      regionalSearch ? getRegionById(regionId) : getTownById(townId),
+      getCategoryById(categoryId),
+      specialtyId ? getSpecialtyById(specialtyId) : null,
+      regionalSearch ? getActiveTownsByRegion(regionId) : []
     ]);
-    if (!town || !category || (specialtyId && !specialty)) throw new Error("Selection not found");
-    const normalizedLegacyKey = String(town.legacyKey || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const providers = await getActiveProviders({ townIds: [townId, town.legacyKey, normalizedLegacyKey], categoryId, specialtyId });
-    const rankedProviders = searchTerm ? providers.map(provider => ({ provider, score:providerTermScore(provider, searchTerm) }))
-      .sort((a, b) => b.score - a.score || (a.provider.name || "").localeCompare(b.provider.name || "", "ar", { sensitivity:"base" })) : providers.map(provider => ({ provider, score:0 }));
-    const matchingCount = rankedProviders.filter(entry => entry.score > 0).length;
-
-    const townsUrl = `towns.html?region=${encodeURIComponent(town.regionId)}&category=${encodeURIComponent(categoryId)}`;
-    const categoriesUrl = `categories.html?town=${encodeURIComponent(townId)}`;
-    const specialtiesUrl = `specialties.html?town=${encodeURIComponent(townId)}&category=${encodeURIComponent(categoryId)}`;
-    document.querySelector("#towns-link").href = townsUrl;
-    document.querySelector("#categories-link").href = categoriesUrl;
-    document.querySelector("#specialties-link").href = specialtiesUrl;
-    document.querySelector("#specialties-back-link")?.setAttribute("href", specialtiesUrl);
-    const serviceLabel = localizedName(specialty || category), townName = localizedName(town);
-    document.querySelector("#providers-title").textContent = isEnglish() ? `${serviceLabel} in ${townName}` : `${serviceLabel} في ${townName}`;
-    document.querySelector("#providers-subtitle").textContent = searchTerm
-      ? (matchingCount
-        ? (isEnglish() ? `Providers offering “${searchTerm}” appear first, followed by other options in the specialty.` : `الأسماء التي ذكرت «${searchTerm}» تظهر أولاً، وبعدها بقية خيارات الاختصاص.`)
-        : (isEnglish() ? `No provider confirmed “${searchTerm}” here yet. Showing other options in the specialty.` : `لا يوجد مقدم خدمة أكّد «${searchTerm}» هنا حالياً، لذلك نعرض بقية خيارات الاختصاص.`))
-      : (isEnglish() ? "Choose a provider and contact them directly." : "اختار مقدم الخدمة وتواصل معه مباشرة.");
-    document.querySelector("#providers-count").textContent = `${providers.length.toLocaleString("en-US")} ${isEnglish() ? (providers.length === 1 ? "option available" : "options available") : (providers.length === 1 ? "خيار متاح" : "خيارات متاحة")}`;
-    container.innerHTML = "";
-    container.removeAttribute("aria-busy");
-
-    if (!providers.length) {
-      showNotice(container, "ما لقينا مقدّمي خدمة ضمن هذه الفئة حالياً.", "ستظهر النتائج تلقائياً عند إضافة مقدّمين فعّالين ضمن البلدة والفئة.");
+    if (!place || !category || (specialtyId && !specialty)) throw new Error("Selection not found");
+    const towns = regionalSearch ? regionTowns : [place];
+    const townByVariant = new Map(towns.flatMap(town => townIdVariants(town).map(id => [id, town])));
+    const allProviders = (await getActiveProviders({ townIds: [...townByVariant.keys()], categoryId, specialtyId }))
+      .filter(provider => !regionalSearch || !provider.regionId || provider.regionId === regionId);
+    const serviceLabel = localizedName(specialty || category);
+    const townSearch = new URLSearchParams({ region: regionalSearch ? regionId : place.regionId, category: categoryId });
+    if (specialtyId) townSearch.set("specialty", specialtyId);
+    if (searchTerm) townSearch.set("term", searchTerm);
+    const townsUrl = `providers.html?${townSearch}`;
+    if (regionalSearch) {
+      document.querySelector(".breadcrumbs").hidden = true;
+      document.querySelector("#specialties-back-link").textContent = isEnglish() ? "Back to search" : "العودة للبحث";
     } else {
-      rankedProviders.forEach(({ provider, score }, index) => {
-        if (searchTerm && index === 0 && matchingCount > 0) {
-          container.append(groupHeading(isEnglish() ? `Best matches for “${searchTerm}”` : `الأكثر مطابقة لـ «${searchTerm}»`, matchingCount, isEnglish() ? "These providers listed this product or service." : "هذه الأسماء أضافت هذا المنتج أو الخدمة ضمن ما تقدّمه.", "is-matched"));
-        }
-        if (searchTerm && index === matchingCount) {
-          const otherCount = providers.length - matchingCount;
-          if (otherCount > 0) container.append(groupHeading(isEnglish() ? "Other options in this specialty" : "خيارات أخرى ضمن الاختصاص", otherCount, isEnglish() ? "They may also be suitable, but have not listed this item." : "قد تكون مناسبة أيضاً، لكنها لم تضف هذا البند ضمن معلوماتها."));
-        }
-        const card = document.createElement("article");
-        card.className = `provider-card${score > 0 ? " provider-card-matched" : ""}`;
-        const specialtyPart = specialtyId ? `&specialty=${encodeURIComponent(specialtyId)}` : "";
-        const profileUrl = `provider.html?id=${encodeURIComponent(provider.id)}&town=${encodeURIComponent(townId)}&category=${encodeURIComponent(categoryId)}${specialtyPart}`;
-        const call = phoneHref(provider.phone);
-        const whatsapp = whatsappHref(provider.whatsapp || provider.phone);
-        card.innerHTML = `<a class="provider-logo-link" href="${profileUrl}"><span class="provider-avatar" aria-hidden="true"></span></a><h2><a class="provider-name-link" href="${profileUrl}"></a></h2><div class="contact-actions">${actionLink(isEnglish() ? "Message on WhatsApp" : "مراسلة واتساب", whatsapp, "whatsapp-button", whatsappIcon, true)}${actionLink(isEnglish() ? "Call now" : "اتصل الآن", call, "call-button", phoneIcon)}</div>`;
-        const avatar = card.querySelector(".provider-avatar");
-        const providerName = provider.name || "مقدّم خدمة";
-        if (provider.imageUrl) {
-          avatar.classList.add("has-image");
-          avatar.style.backgroundImage = `url(${JSON.stringify(provider.imageUrl)})`;
-        } else {
-          createGeneratedLogo(avatar, providerName, serviceLabel);
-        }
-        card.querySelector(".provider-name-link").textContent = providerName;
-        card.querySelector(".provider-logo-link").setAttribute("aria-label", `فتح بروفايل ${providerName}`);
-        container.append(card);
-      });
+      const categoriesUrl = `categories.html?town=${encodeURIComponent(townId)}`;
+      const specialtiesUrl = `specialties.html?town=${encodeURIComponent(townId)}&category=${encodeURIComponent(categoryId)}`;
+      document.querySelector("#towns-link").href = townsUrl;
+      document.querySelector("#categories-link").href = categoriesUrl;
+      document.querySelector("#specialties-link").href = specialtiesUrl;
+      document.querySelector("#specialties-back-link").href = specialtiesUrl;
     }
+
+    function renderResults(selectedTown = "") {
+      const providers = selectedTown ? allProviders.filter(provider => townByVariant.get(provider.townId)?.id === selectedTown) : allProviders;
+      const rankedProviders = searchTerm ? providers.map(provider => ({ provider, score:providerTermScore(provider, searchTerm) }))
+        .sort((a, b) => b.score - a.score || (a.provider.name || "").localeCompare(b.provider.name || "", "ar", { sensitivity:"base" })) : providers.map(provider => ({ provider, score:0 }));
+      const matchingCount = rankedProviders.filter(entry => entry.score > 0).length;
+
+      const townName = localizedName(towns.find(town => town.id === selectedTown) || place);
+      document.querySelector("#providers-title").textContent = isEnglish() ? `${serviceLabel} in ${townName}` : `${serviceLabel} في ${townName}`;
+      document.querySelector("#providers-subtitle").textContent = !providers.length
+        ? ""
+        : searchTerm
+        ? (matchingCount
+          ? (isEnglish() ? `Providers offering “${searchTerm}” appear first, followed by other options in the specialty.` : `الأسماء التي ذكرت «${searchTerm}» تظهر أولاً، وبعدها بقية خيارات الاختصاص.`)
+          : (isEnglish() ? `No provider confirmed “${searchTerm}” here yet. Showing other options in the specialty.` : `لا يوجد مقدم خدمة أكّد «${searchTerm}» هنا حالياً، لذلك نعرض بقية خيارات الاختصاص.`))
+        : (isEnglish() ? "Choose a provider and contact them directly." : "اختار مقدم الخدمة وتواصل معه مباشرة.");
+      document.querySelector("#providers-count").textContent = `${providers.length.toLocaleString("en-US")} ${isEnglish() ? (providers.length === 1 ? "option available" : "options available") : (providers.length === 1 ? "خيار متاح" : "خيارات متاحة")}`;
+      container.innerHTML = "";
+      container.removeAttribute("aria-busy");
+
+      if (!providers.length) {
+        showNotice(
+          container,
+          isEnglish() ? "No providers found here." : "ما لقينا مقدّمي خدمة هون.",
+          regionalSearch ? (isEnglish() ? "Try a different region." : "جرّب محافظة تانية.") : (isEnglish() ? "Try all towns in this region." : "فيك توسّع البحث لكل بلدات المحافظة.")
+        );
+        const browseTowns = document.createElement("a");
+        browseTowns.className = "back-link";
+        browseTowns.href = regionalSearch ? "index.html#smart-search-title" : townsUrl;
+        browseTowns.textContent = regionalSearch ? (isEnglish() ? "Back to search" : "العودة للبحث") : (isEnglish() ? "Search all towns" : "فتّش بكل بلدات المحافظة");
+        container.append(browseTowns);
+      } else {
+        rankedProviders.forEach(({ provider, score }, index) => {
+          if (searchTerm && index === 0 && matchingCount > 0) {
+            container.append(groupHeading(isEnglish() ? `Best matches for “${searchTerm}”` : `الأكثر مطابقة لـ «${searchTerm}»`, matchingCount, isEnglish() ? "These providers listed this product or service." : "هذه الأسماء أضافت هذا المنتج أو الخدمة ضمن ما تقدّمه.", "is-matched"));
+          }
+          if (searchTerm && index === matchingCount) {
+            const otherCount = providers.length - matchingCount;
+            if (otherCount > 0) container.append(groupHeading(isEnglish() ? "Other options in this specialty" : "خيارات أخرى ضمن الاختصاص", otherCount, isEnglish() ? "They may also be suitable, but have not listed this item." : "قد تكون مناسبة أيضاً، لكنها لم تضف هذا البند ضمن معلوماتها."));
+          }
+          const card = document.createElement("article");
+          card.className = `provider-card${score > 0 ? " provider-card-matched" : ""}`;
+          const specialtyPart = specialtyId ? `&specialty=${encodeURIComponent(specialtyId)}` : "";
+          const profileUrl = `provider.html?id=${encodeURIComponent(provider.id)}&town=${encodeURIComponent(townByVariant.get(provider.townId)?.id || provider.townId)}&category=${encodeURIComponent(categoryId)}${specialtyPart}`;
+          const call = phoneHref(provider.phone);
+          const whatsapp = whatsappHref(provider.whatsapp || provider.phone);
+          card.innerHTML = `<a class="provider-logo-link" href="${profileUrl}"><span class="provider-avatar" aria-hidden="true"></span></a><h2><a class="provider-name-link" href="${profileUrl}"></a></h2><div class="contact-actions">${actionLink(isEnglish() ? "Message on WhatsApp" : "مراسلة واتساب", whatsapp, "whatsapp-button", whatsappIcon, true)}${actionLink(isEnglish() ? "Call now" : "اتصل الآن", call, "call-button", phoneIcon)}</div>`;
+          const avatar = card.querySelector(".provider-avatar");
+          const providerName = provider.name || "مقدّم خدمة";
+          if (provider.imageUrl) {
+            avatar.classList.add("has-image");
+            avatar.style.backgroundImage = `url(${JSON.stringify(provider.imageUrl)})`;
+          } else {
+            createGeneratedLogo(avatar, providerName, serviceLabel);
+          }
+          card.querySelector(".provider-name-link").textContent = providerName;
+          if (regionalSearch) {
+            const townLabel = document.createElement("p");
+            townLabel.className = "result-town-label";
+            townLabel.textContent = localizedName(townByVariant.get(provider.townId));
+            card.querySelector("h2").after(townLabel);
+          }
+          card.querySelector(".provider-logo-link").setAttribute("aria-label", `فتح بروفايل ${providerName}`);
+          container.append(card);
+        });
+      }
+    }
+
+    if (regionalSearch && allProviders.length) {
+      const counts = new Map();
+      for (const provider of allProviders) {
+        const id = townByVariant.get(provider.townId)?.id;
+        counts.set(id, (counts.get(id) || 0) + 1);
+      }
+      const filter = document.querySelector("#results-town-filter");
+      const select = filter.querySelector("select");
+      filter.firstElementChild.textContent = isEnglish() ? "Filter by town" : "فلتر حسب البلدة";
+      select.add(new Option(`${isEnglish() ? "All towns" : "كل البلدات"} (${allProviders.length})`, ""));
+      for (const town of towns) {
+        if (counts.has(town.id)) select.add(new Option(`${localizedName(town)} (${counts.get(town.id)})`, town.id));
+      }
+      select.addEventListener("change", () => renderResults(select.value));
+      filter.hidden = false;
+    }
+    renderResults();
   } catch (error) {
     console.error(error);
     showNotice(container, isEnglish() ? "We could not load the providers." : "ما قدرنا نحمّل مقدّمي الخدمة.", isEnglish() ? "Please refresh the page and try again." : "حدّث الصفحة وحاول مجدداً.", true);

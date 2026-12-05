@@ -328,7 +328,7 @@ function destination(service, location) {
   const resolvedSpecialtyId = service.type === "provided-item" ? service.specialtyId : (service.type === "specialty" ? service.id : "");
   const specialtyPart = resolvedSpecialtyId ? `&specialty=${encodeURIComponent(resolvedSpecialtyId)}` : "";
   const termPart = service.type === "provided-item" ? `&term=${encodeURIComponent(service.searchTerm)}` : "";
-  if (location.type === "region") return `towns.html?region=${encodeURIComponent(location.id)}&category=${encodeURIComponent(service.categoryId)}${specialtyPart}${termPart}`;
+  if (location.type === "region") return `providers.html?region=${encodeURIComponent(location.id)}&category=${encodeURIComponent(service.categoryId)}${specialtyPart}${termPart}`;
   return `providers.html?town=${encodeURIComponent(location.id)}&category=${encodeURIComponent(service.categoryId)}${specialtyPart}${termPart}`;
 }
 
