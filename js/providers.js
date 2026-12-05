@@ -112,14 +112,15 @@ if ((!townId && !regionId) || !categoryId) {
     const townsUrl = `providers.html?${townSearch}`;
     if (regionalSearch) {
       document.querySelector(".breadcrumbs").hidden = true;
-      document.querySelector("#specialties-back-link").textContent = isEnglish() ? "Back to search" : "العودة للبحث";
+      const backLink = document.querySelector("#specialties-back-link");
+      if (backLink) backLink.textContent = isEnglish() ? "Back to search" : "العودة للبحث";
     } else {
       const categoriesUrl = `categories.html?town=${encodeURIComponent(townId)}`;
       const specialtiesUrl = `specialties.html?town=${encodeURIComponent(townId)}&category=${encodeURIComponent(categoryId)}`;
       document.querySelector("#towns-link").href = townsUrl;
       document.querySelector("#categories-link").href = categoriesUrl;
       document.querySelector("#specialties-link").href = specialtiesUrl;
-      document.querySelector("#specialties-back-link").href = specialtiesUrl;
+      document.querySelector("#specialties-back-link")?.setAttribute("href", specialtiesUrl);
     }
 
     function renderResults(selectedTown = "") {
