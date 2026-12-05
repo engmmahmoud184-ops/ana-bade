@@ -3,7 +3,7 @@ import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
 import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.5";
-import { createPaymentIdentity } from "./payment-reference.js";
+import { createPaymentIdentity } from "./payment-reference.js?v=10.0.7";
 
 const form = document.querySelector("#provider-form");
 const region = document.querySelector("#region");
@@ -159,7 +159,7 @@ form.addEventListener("submit", async event => {
   }
   button.disabled = true; status.textContent = "جارٍ إرسال الطلب…";
   try {
-    const identity = createPaymentIdentity({regionId:region.value,townId:town.value,specialtyId:specialty.value,providerName:document.querySelector("#name").value,phone:document.querySelector("#phone").value,regionLabel:region.options[region.selectedIndex]?.text,townLabel:town.options[town.selectedIndex]?.text,specialtyLabel:specialty.options[specialty.selectedIndex]?.text});
+    const identity = createPaymentIdentity({providerName:document.querySelector("#name").value,regionLabel:region.options[region.selectedIndex]?.text,townLabel:town.options[town.selectedIndex]?.text,specialtyLabel:specialty.options[specialty.selectedIndex]?.text});
     await submitProviderRequest({
       name:document.querySelector("#name").value, regionId:region.value, townId:town.value,
       categoryId:category.value, specialtyId:specialty.value,
@@ -171,8 +171,13 @@ form.addEventListener("submit", async event => {
       referralCode:document.querySelector("#referral-code").value, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
       description:document.querySelector("#description").value, providedItems:[...providedItems]
     }, imageInput.files[0] || null);
-    document.querySelector("#success-reference").textContent=identity.paymentReference;document.querySelector("#success-description").textContent=identity.paymentDescription;
-    form.classList.add("hidden"); document.querySelector("#success").classList.remove("hidden");
+    document.querySelector("#success-reference").textContent = identity.paymentReference;
+    document.querySelector(".management-heading").classList.add("hidden");
+    form.classList.add("hidden");
+    document.querySelector("#success").classList.remove("hidden");
+    const successTitle = document.querySelector("#success-title");
+    successTitle.focus({ preventScroll:true });
+    window.scrollTo(0, 0);
   } catch (error) {
     console.error(error); const code=error?.code||"unknown";status.textContent=`لم يُرسل الطلب. رمز الخطأ: ${code}. حدّث الصفحة وحاول مجدداً، وإذا استمر الخطأ فتأكد من نشر أحدث قواعد Firestore وStorage.`; button.disabled = false;
   }

@@ -72,7 +72,9 @@ service cloud.firestore {
         && validOptionalUrl(request.resource.data.youtubeUrl)
         && validOptionalUrl(request.resource.data.tiktokUrl)
         && request.resource.data.referralCode is string && request.resource.data.referralCode.size() <= 40
-        && request.resource.data.paymentReference is string && request.resource.data.paymentReference.size() >= 15 && request.resource.data.paymentReference.size() <= 120
+        && request.resource.data.paymentReference is string
+        && (request.resource.data.paymentReference.matches('^[1-9][0-9]{7}$')
+          || (request.resource.data.paymentReference.size() >= 15 && request.resource.data.paymentReference.size() <= 120))
         && request.resource.data.paymentDescription is string && request.resource.data.paymentDescription.size() >= 10 && request.resource.data.paymentDescription.size() <= 300
         // Older forms send the previous fee. New forms omit it.
         && (!request.resource.data.keys().hasAny(['feeUsd']) || request.resource.data.feeUsd == 10)
