@@ -16,6 +16,10 @@
     .popular-services .section-intro{display:flex!important;align-items:end!important;justify-content:space-between!important;gap:2rem!important;margin-bottom:1.4rem!important}
     .service-shortcuts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1.1rem!important;width:100%!important}
     .service-shortcuts>a{--service-art-size:clamp(4rem,6vw,5rem);display:grid!important;grid-template-columns:var(--service-art-size) minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;column-gap:.9rem!important;min-height:9.2rem!important;padding:1.15rem!important;align-items:center!important;text-align:right!important;text-decoration:none!important;color:#082f25!important;background:#fff!important;border:1px solid #d6e7dc!important;border-radius:1.15rem!important;box-shadow:0 .5rem 1.35rem rgba(3,75,51,.06)!important}
+    .region-card .region-illustration{
+      inline-size:clamp(3.5rem,6vw,4.75rem);block-size:clamp(3.5rem,6vw,4.75rem);flex:none;
+      background:url("assets/lebanon-region-illustrations.png") var(--region-position)/300% 300% no-repeat;
+    }
     #main-categories .service-illustration{
       grid-row:1/4;width:var(--service-art-size);height:var(--service-art-size);border-radius:.7rem;
       background:#fff url("assets/service-illustrations.jpg") var(--illustration-position)/400% 400% no-repeat;
@@ -109,15 +113,15 @@
         <p>سنظهر لك البلدات التابعة إلها بالخطوة التالية.</p>
       </div>
       <div id="regions" class="region-grid">
-        <a class="region-card" href="towns.html?region=albekaa" data-region="albekaa"><span class="region-number">01</span><span><strong>البقاع</strong><small lang="en">Al Bekaa</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=nabtieh" data-region="nabtieh"><span class="region-number">02</span><span><strong>النبطية</strong><small lang="en">Nabatieh</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=baalback" data-region="baalback"><span class="region-number">03</span><span><strong>بعلبك الهرمل</strong><small lang="en">Baalback-Hermel</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=beirut" data-region="beirut"><span class="region-number">04</span><span><strong>بيروت</strong><small lang="en">Beirut</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=mount-lebanon" data-region="mount-lebanon"><span class="region-number">05</span><span><strong>جبل لبنان</strong><small lang="en">Mount Lebanon</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=south-lebanon" data-region="south-lebanon"><span class="region-number">06</span><span><strong>جنوب لبنان</strong><small lang="en">South Lebanon</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=north-lebanon" data-region="north-lebanon"><span class="region-number">07</span><span><strong>شمال لبنان</strong><small lang="en">North Lebanon</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=aakkar" data-region="aakkar"><span class="region-number">08</span><span><strong>عكار</strong><small lang="en">Aakkar</small></span><span class="arrow">←</span></a>
-        <a class="region-card" href="towns.html?region=kesrouane" data-region="kesrouane"><span class="region-number">09</span><span><strong>كسروان</strong><small lang="en">Kesrouane</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=albekaa" data-region="albekaa"><span class="region-illustration" aria-hidden="true" style="--region-position:0% 0%"></span><span><strong>البقاع</strong><small lang="en">Al Bekaa</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=nabtieh" data-region="nabtieh"><span class="region-illustration" aria-hidden="true" style="--region-position:50% 0%"></span><span><strong>النبطية</strong><small lang="en">Nabatieh</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=baalback" data-region="baalback"><span class="region-illustration" aria-hidden="true" style="--region-position:100% 0%"></span><span><strong>بعلبك الهرمل</strong><small lang="en">Baalback-Hermel</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=beirut" data-region="beirut"><span class="region-illustration" aria-hidden="true" style="--region-position:0% 50%"></span><span><strong>بيروت</strong><small lang="en">Beirut</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=mount-lebanon" data-region="mount-lebanon"><span class="region-illustration" aria-hidden="true" style="--region-position:50% 50%"></span><span><strong>جبل لبنان</strong><small lang="en">Mount Lebanon</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=south-lebanon" data-region="south-lebanon"><span class="region-illustration" aria-hidden="true" style="--region-position:100% 50%"></span><span><strong>جنوب لبنان</strong><small lang="en">South Lebanon</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=north-lebanon" data-region="north-lebanon"><span class="region-illustration" aria-hidden="true" style="--region-position:0% 100%"></span><span><strong>شمال لبنان</strong><small lang="en">North Lebanon</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=aakkar" data-region="aakkar"><span class="region-illustration" aria-hidden="true" style="--region-position:50% 100%"></span><span><strong>عكار</strong><small lang="en">Aakkar</small></span><span class="arrow">←</span></a>
+        <a class="region-card" href="towns.html?region=kesrouane" data-region="kesrouane"><span class="region-illustration" aria-hidden="true" style="--region-position:100% 100%"></span><span><strong>كسروان</strong><small lang="en">Kesrouane</small></span><span class="arrow">←</span></a>
       </div>
     </section>
 
