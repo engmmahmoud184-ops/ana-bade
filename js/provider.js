@@ -137,6 +137,19 @@ if (!providerId) {
     document.querySelector("#profile-specialty").textContent = specialtyLabel;
     document.querySelector("#profile-location").textContent = [localizedName(town), provider.address].filter(Boolean).join(" · ");
     document.querySelector("#profile-description").textContent = provider.description || (isEnglish() ? "Contact the provider directly for more information." : "تواصل مباشرةً مع مقدّم الخدمة للحصول على مزيد من المعلومات.");
+    const offerings = Array.isArray(provider.providedItems)
+      ? provider.providedItems.filter(item => typeof item === "string" && item.trim()).slice(0, 10)
+      : [];
+    if (offerings.length) {
+      const list = document.querySelector("#profile-offerings");
+      for (const item of offerings) {
+        const tag = document.createElement("span");
+        tag.dir = "auto";
+        tag.textContent = item.trim();
+        list.append(tag);
+      }
+      document.querySelector("#profile-offerings-block").hidden = false;
+    }
     const profileUrl = new URL("provider.html", location.href);
     profileUrl.searchParams.set("id", providerId);
     const shareUrl = profileUrl.href;

@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "ماذا يقدّم؟":"What they offer",
     "شكراً لك. سنراجع الدفع قبل نشر خدمتك.":"Thank you. We’ll verify your payment before publishing your listing.",
     "الخطوة التالية: دفع الاشتراك":"Next step: Pay your subscription",
     "الدفع عبر Whish Money":"Pay via Whish Money",
