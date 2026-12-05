@@ -1,5 +1,12 @@
 (() => {
   const translations = {
+    "شكراً لك. سنراجع الدفع قبل نشر خدمتك.":"Thank you. We’ll verify your payment before publishing your listing.",
+    "الخطوة التالية: دفع الاشتراك":"Next step: Pay your subscription",
+    "الدفع عبر Whish Money":"Pay via Whish Money",
+    "حوّل الاشتراك إلى حساب «أنا بدي» على الرقم":"Send the subscription payment to the Ana Bade account at",
+    "الدفع كاش":"Pay in cash",
+    "تواصل مع الإدارة لتنسيق الدفع كاش، واذكر رقم طلبك.":"Contact our team to arrange cash payment and mention your request number.",
+    "تواصل مع الإدارة على واتساب":"Contact our team on WhatsApp",
     "شارك هذا البروفايل":"Share this profile","مشاركة الصفحة":"Share page","مشاركة عبر واتساب":"Share on WhatsApp","نسخ رابط البروفايل":"Copy profile link","تم نسخ رابط البروفايل.":"Profile link copied.","تمت مشاركة البروفايل.":"Profile shared.","تعذرت المشاركة. يمكنك نسخ الرابط بدلًا منها.":"Sharing failed. You can copy the link instead.",
     "لوغو أو صورة البزنس (اختياري)":"Business logo or photo (optional)","JPEG أو PNG أو WebP، بحد أقصى 3MB. استخدم صورة مربعة وواضحة لأفضل نتيجة.":"JPEG, PNG, or WebP, up to 3MB. Use a clear square image for the best result.","إزالة الصورة":"Remove image","اختر صورة JPEG أو PNG أو WebP لا يتجاوز حجمها 3MB.":"Choose a JPEG, PNG, or WebP image no larger than 3MB.",
     "رابط الموقع على Google Maps (اختياري)":"Google Maps location link (optional)","إذا توفر: افتح الموقع في Google Maps، اختر مشاركة، ثم انسخ الرابط.":"If available: open the location in Google Maps, choose Share, then copy the link.","يخضع الطلب للمراجعة قبل تأكيد الدفع والنشر.":"The request is reviewed before payment and publication are confirmed.",
