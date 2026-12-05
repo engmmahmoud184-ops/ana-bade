@@ -1,0 +1,25 @@
+.site-header .main-nav a[href$="#popular-title"] { --action-icon-position: 0% 0%; }
+.site-header .main-nav a[href$="#regions-title"] { --action-icon-position: 100% 0%; }
+:is(.home-page,.public-inner-page) :is(.header-cta-icon,.freelancer-cta > span) { --action-icon-position: 0% 100%; }
+:is(.home-page,.public-inner-page) :is(.main-nav a[href$="#smart-search-title"],#smart-search-submit) { --action-icon-position: 100% 100%; }
+:is(.home-page,.public-inner-page) :is(.main-nav .nav-icon,.site-header .header-cta-icon,#smart-search-submit > span,.freelancer-cta > span) {
+  display:inline-block;
+  width:1.65rem;
+  height:1.65rem;
+  flex:0 0 1.65rem;
+  font-size:0;
+  background:transparent url("../assets/home-action-illustrations.png") var(--action-icon-position)/200% 200% no-repeat;
+  border-radius:0;
+  transform:none;
+}
+@media(max-width:42rem) {
+  :is(.home-page,.public-inner-page) :is(.main-nav .nav-icon,.site-header .header-cta-icon) { width:1.3rem;height:1.3rem;flex-basis:1.3rem; }
+}
+
+.trust-strip .benefit-illustration {
+  background: url("../assets/home-benefit-illustrations.png") var(--benefit-position) / 200% 200% no-repeat;
+  border-radius: 0;
+}
+.benefit-local { --benefit-position: 0% 0%; }
+.benefit-reviewed { --benefit-position: 100% 0%; }
+.benefit-contact { --benefit-position: 0% 100%; }
