@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { addDoc, collection, doc, getDocs, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { db } from "../firebase.js";
 
 const sortArabic = (items, field="nameAr") => items.sort((a,b)=>(a[field]||"").localeCompare(b[field]||"","ar"));
@@ -9,6 +9,27 @@ export async function getAllRegionsAdmin(){ return sortArabic(await allDocs("reg
 export async function getAllTownsAdmin(){ return sortArabic(await allDocs("towns")); }
 export async function getAllCategoriesAdmin(){ return sortArabic(await allDocs("categories")); }
 export async function getAllSpecialtiesAdmin(){ return sortArabic(await allDocs("specialties")); }
+
+export async function addSpecialtyAdmin({ categoryId, nameAr, nameEn, isActive, order }) {
+  const arabic = nameAr.trim();
+  const english = nameEn.trim();
+  const slug = english.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!categoryId || !arabic || !slug || arabic.length > 100 || english.length > 100) {
+    throw new Error("اختر الفئة وأدخل اسم الاختصاص باللغتين.");
+  }
+  const id = `${categoryId}--${slug}`;
+  const category = doc(db, "categories", categoryId);
+  const specialty = doc(db, "specialties", id);
+  const data = { categoryId, nameAr:arabic, nameEn:english, isActive, order };
+  await runTransaction(db, async transaction => {
+    const categoryDoc = await transaction.get(category);
+    const existing = await transaction.get(specialty);
+    if (!categoryDoc.exists()) throw new Error("الفئة غير موجودة.");
+    if (existing.exists()) throw new Error("الاختصاص موجود ضمن هذه الفئة.");
+    transaction.set(specialty, { ...data, createdAt:serverTimestamp() });
+  });
+  return { id, ...data };
+}
 
 export function updateProviderAdmin(id,data){ return updateDoc(doc(db,"providers",id),{...data,updatedAt:serverTimestamp()}); }
 export function updateRegionAdmin(id,data){ return updateDoc(doc(db,"regions",id),data); }

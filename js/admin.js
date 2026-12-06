@@ -3,7 +3,7 @@ import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
 import { approveProviderRequest, getPendingProviderRequests, rejectProviderRequest } from "./services/provider-requests-service.js?v=10.0.6";
-import { addAlMarjTestRestaurantsAdmin, addRegionAdmin, addTownAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllTownsAdmin, updateProviderAdmin, updateRegionAdmin, updateTownAdmin } from "./services/admin-data-service.js?v=9.9.0";
+import { addAlMarjTestRestaurantsAdmin, addRegionAdmin, addSpecialtyAdmin, addTownAdmin, getAllCategoriesAdmin, getAllSpecialtiesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllTownsAdmin, updateProviderAdmin, updateRegionAdmin, updateTownAdmin } from "./services/admin-data-service.js?v=10.1.0";
 import { closeReportAdmin, getReportsAdmin } from "./services/reports-service.js";
 
 const $=s=>document.querySelector(s), loginForm=$("#login-form"), dashboard=$("#dashboard"), loginStatus=$("#login-status");
@@ -13,7 +13,7 @@ const button=(text,className,handler)=>{const el=make("button",className,text);e
 const field=(label,value)=>{const el=make("div");el.append(make("span",null,label),make("strong",null,value||"—"));return el;};
 const providedItemsBlock=item=>{const section=make("section","request-provided-items"),heading=make("div","request-provided-heading"),list=make("div","request-provided-list"),items=Array.isArray(item.providedItems)?item.providedItems.filter(Boolean):[];heading.append(make("strong",null,"المنتجات والخدمات التي يقدّمها"),make("span",null,`${items.length}/10 بنود`));if(items.length){items.forEach(value=>list.append(make("span","request-provided-chip",value)));}else{list.append(make("p","request-provided-empty","لم يضف مقدم الخدمة بنوداً اختيارية."));}section.append(heading,list);return section;};
 
-document.querySelectorAll(".admin-tab").forEach(tab=>tab.addEventListener("click",()=>{document.querySelectorAll(".admin-tab").forEach(x=>x.classList.toggle("active",x===tab));document.querySelectorAll(".admin-panel").forEach(x=>x.classList.toggle("hidden",x.id!==tab.dataset.panel));if(tab.dataset.panel==="reports-panel"){reports.length?renderReports():loadReports();}if(tab.dataset.panel==="locations-panel"){regions.length?renderLocations():loadLocations();}}));
+document.querySelectorAll(".admin-tab").forEach(tab=>tab.addEventListener("click",()=>{document.querySelectorAll(".admin-tab").forEach(x=>x.classList.toggle("active",x===tab));document.querySelectorAll(".admin-panel").forEach(x=>x.classList.toggle("hidden",x.id!==tab.dataset.panel));if(tab.dataset.panel==="reports-panel"){reports.length?renderReports():loadReports();}if(tab.dataset.panel==="specialties-panel"){loadSpecialties();}if(tab.dataset.panel==="locations-panel"){regions.length?renderLocations():loadLocations();}}));
 document.querySelectorAll("[data-refresh]").forEach(x=>x.addEventListener("click",loadRequests));
 
 async function labelRequest(item){const refs=[doc(db,"regions",item.regionId),doc(db,"towns",item.townId),doc(db,"categories",item.categoryId),doc(db,"specialties",item.specialtyIds[0])];const [region,town,category,specialty]=await Promise.all(refs.map(x=>getDoc(x)));return {...item,placeLabel:`${town.data()?.nameAr||item.townId}، ${region.data()?.nameAr||item.regionId}`,categoryLabel:category.data()?.nameAr||item.categoryId,specialtyLabel:specialty.data()?.nameAr||item.specialtyIds[0]};}
@@ -41,3 +41,92 @@ $("#town-form").addEventListener("submit",async event=>{event.preventDefault();c
 loginForm.addEventListener("submit",async event=>{event.preventDefault();loginStatus.textContent="جارٍ تسجيل الدخول…";try{await signInWithEmailAndPassword(auth,$("#email").value,$("#password").value);}catch(error){console.error(error);loginStatus.textContent="بيانات الدخول غير صحيحة أو طريقة Email/Password غير مفعّلة.";}});
 $("#logout").addEventListener("click",()=>signOut(auth));
 onAuthStateChanged(auth,async user=>{if(!user){currentAdmin=null;dashboard.classList.add("hidden");loginForm.classList.remove("hidden");return;}try{const admin=await getDoc(doc(db,"admins",user.uid));if(!admin.exists()||admin.data().isActive!==true){loginStatus.textContent="هذا الحساب لا يملك صلاحية الإدارة.";await signOut(auth);return;}currentAdmin=user;loginForm.classList.add("hidden");dashboard.classList.remove("hidden");$("#admin-email").textContent=user.email;await Promise.all([loadRequests(),loadReports(),loadStats()]);}catch(error){console.error(error);loginStatus.textContent="تعذر التحقق من صلاحية الإدارة.";await signOut(auth);}});
+
+const specialtyForm = $("#specialty-admin-form");
+const specialtySearch = $("#specialty-admin-search");
+const specialtyStatus = $("#specialty-admin-status");
+const specialtySubmit = specialtyForm.querySelector('button[type="submit"]');
+const specialtyCategory = specialtyForm.elements.category;
+let specialtyCategories = [];
+let specialties = [];
+
+const normalizeName = value => String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+function renderSpecialties() {
+  const list = $("#specialties-admin-list");
+  list.replaceChildren();
+  $("#specialty-count").textContent = `${specialtyCategories.length} فئة · ${specialties.length} اختصاص`;
+  const term = normalizeName(specialtySearch.value);
+  const categories = new Map(specialtyCategories.map(category => [category.id, category]));
+  const groups = new Map();
+  for (const item of specialties) {
+    const category = categories.get(item.categoryId);
+    if (!normalizeName([item.nameAr,item.nameEn,category?.nameAr,category?.nameEn,item.categoryId].join(" ")).includes(term)) continue;
+    if (!groups.has(item.categoryId)) groups.set(item.categoryId, []);
+    groups.get(item.categoryId).push(item);
+  }
+  if (!groups.size) list.append(make("p", "notice", "لا توجد اختصاصات مطابقة."));
+  for (const [id, items] of groups) {
+    const branch = make("section", "request-card");
+    branch.append(make("h3", null, categories.get(id)?.nameAr || id || "اختصاصات بلا فئة"));
+    for (const item of items) {
+      const row = make("div", "compact-item");
+      const names = make("div", "compact-copy");
+      const english = make("small", null, item.nameEn);
+      english.lang = "en";
+      names.append(make("strong", null, item.nameAr), english);
+      row.append(names, make("span", "status-pill", item.isActive === true ? "ظاهر للزوار" : "مخفي"));
+      branch.append(row);
+    }
+    list.append(branch);
+  }
+}
+
+async function loadSpecialties() {
+  specialtySubmit.disabled = true;
+  const list = $("#specialties-admin-list");
+  list.replaceChildren(make("p", "notice", "جارٍ تحميل الاختصاصات…"));
+  try {
+    const [categories, items] = await Promise.all([getAllCategoriesAdmin(), getAllSpecialtiesAdmin()]);
+    specialtyCategories = categories;
+    specialties = items;
+    const selected = specialtyCategory.value;
+    specialtyCategory.replaceChildren(new Option("اختر الفئة", ""));
+    categories.forEach(category => specialtyCategory.add(new Option(category.nameAr, category.id)));
+    specialtyCategory.value = categories.some(category => category.id === selected) ? selected : "";
+    renderSpecialties();
+    specialtySubmit.disabled = !categories.length;
+  } catch (error) {
+    console.error(error);
+    list.replaceChildren(make("p", "notice notice-error", "تعذّر تحميل الاختصاصات."));
+  }
+}
+
+specialtySearch.addEventListener("input", renderSpecialties);
+specialtyForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentAdmin || specialtySubmit.disabled) return;
+  const categoryId = specialtyCategory.value;
+  const { nameAr, nameEn, active } = specialtyForm.elements;
+  const siblings = specialties.filter(item => item.categoryId === categoryId);
+  if (siblings.some(item => normalizeName(item.nameAr) === normalizeName(nameAr.value) || normalizeName(item.nameEn) === normalizeName(nameEn.value))) {
+    specialtyStatus.textContent = "الاختصاص موجود ضمن هذه الفئة.";
+    return;
+  }
+  specialtySubmit.disabled = true;
+  specialtyStatus.textContent = "جارٍ حفظ الاختصاص…";
+  try {
+    const order = siblings.reduce((max, item) => Math.max(max, Number(item.order) || 0), 0) + 1;
+    const added = await addSpecialtyAdmin({ categoryId, nameAr:nameAr.value, nameEn:nameEn.value, isActive:active.checked, order });
+    specialties.push(added);
+    specialtyForm.reset();
+    specialtyCategory.value = categoryId;
+    specialtySearch.value = "";
+    renderSpecialties();
+    specialtyStatus.textContent = "تمت إضافة الاختصاص.";
+  } catch (error) {
+    specialtyStatus.textContent = error.message || "تعذّر إضافة الاختصاص.";
+  } finally {
+    specialtySubmit.disabled = false;
+  }
+});
