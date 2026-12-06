@@ -32,14 +32,13 @@
   line-height: 1;
 }
 
-.site-header .referral-login-link,
-.site-footer .footer-links a[href="referral.html"] {
+.site-header .referral-login-link {
   display: inline-flex;
   align-items: center;
   gap: .35rem;
 }
 
-:is(.site-header .referral-login-link,.site-footer .footer-links a[href="referral.html"])::before {
+.site-header .referral-login-link::before {
   content: "";
   inline-size: clamp(1.15rem, 2vw, 1.5rem);
   block-size: clamp(1.15rem, 2vw, 1.5rem);
