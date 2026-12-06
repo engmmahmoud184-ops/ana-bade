@@ -11,6 +11,17 @@
   <link rel="stylesheet" href="css/styles.css?v=7.3.0">
   <link rel="stylesheet" href="css/redesign.css?v=10.1.1"><link rel="stylesheet" href="css/action-illustrations.css?v=5">
   <style id="homepage-critical">
+    .live-stats .stat-illustration {
+      --stat-icon-size:clamp(2rem,4vw,3.35rem);
+      inline-size:var(--stat-icon-size);
+      block-size:var(--stat-icon-size);
+      flex:0 0 var(--stat-icon-size);
+      border-radius:0;
+      background:transparent url("assets/home-stat-illustrations.png") var(--stat-icon-position)/200% 200% no-repeat;
+    }
+    .stat-overview { --stat-icon-position:0% 0%; }
+    .stat-providers { --stat-icon-position:100% 0%; }
+    .stat-visits { --stat-icon-position:0% 100%; }
     .live-stats{display:grid!important;grid-template-columns:1.25fr 1fr 1fr!important;gap:.8rem!important;margin:0 0 1.5rem!important}.live-stats-intro,.live-stats article{display:flex!important;min-height:5.6rem!important;padding:1rem 1.15rem!important;align-items:center!important;gap:.85rem!important;background:#fff!important;border:1px solid #dce8e0!important;border-radius:1rem!important}.live-stats-intro{color:#fff!important;background:linear-gradient(135deg,#034b33,#087a3f)!important}.live-stats-intro div,.live-stats article div{display:flex!important;flex-direction:column!important}.live-stats article strong{color:#034b33!important;font-size:clamp(1.35rem,3vw,1.85rem)!important}
     .popular-services{margin:0 0 3.5rem!important;padding:clamp(1.35rem,4vw,2.2rem)!important;background:linear-gradient(145deg,#f0f8f2,#fff)!important;border:1px solid #d6e8dc!important;border-radius:1.5rem!important;box-shadow:0 1rem 2.8rem rgba(3,75,51,.07)!important}
     .popular-services .section-intro{display:flex!important;align-items:end!important;justify-content:space-between!important;gap:2rem!important;margin-bottom:1.4rem!important}
@@ -76,9 +87,9 @@
     </section>
 
     <section class="live-stats" lang="en" dir="ltr" aria-label="Ana Bade statistics">
-      <div class="live-stats-intro"><span class="live-dot" aria-hidden="true"></span><div><strong>Ana Bade in numbers</strong><small>Automatically updated statistics</small></div></div>
-      <article><span aria-hidden="true">✓</span><div><strong id="providers-stat" aria-live="polite">—</strong><small>Published service providers</small></div></article>
-      <article><span aria-hidden="true">↗</span><div><strong id="visits-stat" aria-live="polite">—</strong><small>Website visits</small></div></article>
+      <div class="live-stats-intro"><span class="stat-illustration stat-overview" aria-hidden="true"></span><div><strong>Ana Bade in numbers</strong><small>Automatically updated statistics</small></div></div>
+      <article><span class="stat-illustration stat-providers" aria-hidden="true"></span><div><strong id="providers-stat" aria-live="polite">—</strong><small>Published service providers</small></div></article>
+      <article><span class="stat-illustration stat-visits" aria-hidden="true"></span><div><strong id="visits-stat" aria-live="polite">—</strong><small>Website visits</small></div></article>
     </section>
 
     <section class="popular-services" aria-labelledby="popular-title">
