@@ -1,7 +1,8 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
 import { auth } from "./auth.js";
-import { db } from "./firebase.js";
+import { app, db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
 import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.4";
 import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin } from "./services/referral-accounts-service.js";
@@ -158,6 +159,74 @@ function table(headers, rows) {
   return wrap;
 }
 
+function referralPasswordEditor(account) {
+  const panel = make("details");
+  panel.append(make("summary", null, "تغيير كلمة مرور المندوب"));
+  const form = make("form", "item-actions");
+  const label = make("label", "field", "كلمة المرور الجديدة");
+  const password = make("input");
+  Object.assign(password, { type:"password", required:true, minLength:8, maxLength:128, autocomplete:"new-password" });
+  label.append(password);
+  const save = make("button", "secondary-button", "حفظ كلمة المرور");
+  save.type = "submit";
+  const copy = make("button", "plain-button", "نسخ كلمة المرور الجديدة");
+  copy.type = "button";
+  copy.hidden = true;
+  const feedback = make("span");
+  feedback.setAttribute("role", "status");
+  let savedPassword = "";
+  panel.addEventListener("toggle", () => {
+    if (panel.open) return;
+    savedPassword = "";
+    copy.hidden = true;
+    form.reset();
+    feedback.textContent = "";
+  });
+  copy.addEventListener("click", async () => {
+    if (!savedPassword) return;
+    try {
+      await navigator.clipboard.writeText(savedPassword);
+      feedback.textContent = "تم النسخ. فيك تبعتها للمندوب.";
+    } catch {
+      feedback.textContent = "تعذّر النسخ من المتصفح.";
+    }
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!currentAdmin || auth.currentUser?.uid !== currentAdmin.uid) return;
+    const newPassword = password.value;
+    if (newPassword.trim().length < 8) {
+      feedback.textContent = "أدخل كلمة مرور من 8 أحرف على الأقل.";
+      return;
+    }
+    save.disabled = true;
+    savedPassword = "";
+    copy.hidden = true;
+    feedback.textContent = "جارٍ تحديث كلمة المرور…";
+    try {
+      const setPassword = httpsCallable(getFunctions(app), "setReferralPassword");
+      await setPassword({ uid:account.uid, password:newPassword });
+      form.reset();
+      if (!panel.open) return;
+      savedPassword = newPassword;
+      copy.hidden = false;
+      feedback.textContent = "تم تحديث كلمة المرور.";
+    } catch (error) {
+      if (!panel.open) return;
+      feedback.textContent = ({
+        "functions/permission-denied":"حسابك لا يملك صلاحية تغيير كلمة المرور لهذا المندوب.",
+        "functions/not-found":"تعذّر العثور على حساب المندوب.",
+        "functions/invalid-argument":"كلمة المرور غير صالحة."
+      })[error.code] || "تعذّر تغيير كلمة المرور. حاول مجدداً.";
+    } finally {
+      save.disabled = false;
+    }
+  });
+  form.append(label, save, copy, feedback);
+  panel.append(form);
+  return panel;
+}
+
 function renderReferrals(savedRegistrationId) {
   const grid = $("#referrals-grid");
   const details = $("#referral-details");
@@ -202,6 +271,7 @@ function renderReferrals(savedRegistrationId) {
   accountAction.type = "button";
   accountAction.addEventListener("click", () => toggleReferralAccount(group));
   card.append(title, values, accountAction);
+  if (group.account) card.append(referralPasswordEditor(group.account));
   const byRequest = new Map(group.payouts.filter(item => item.requestId).map(item => [item.requestId, item]));
   details.append(back, card, make("h4", null, "التسجيلات ومحاسبة المندوب"));
   if (!group.requests.length) {
