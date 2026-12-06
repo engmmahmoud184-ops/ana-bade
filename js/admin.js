@@ -2,7 +2,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https:/
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
-import { approveProviderRequest, getPendingProviderRequests, rejectProviderRequest } from "./services/provider-requests-service.js?v=10.0.5";
+import { approveProviderRequest, getPendingProviderRequests, rejectProviderRequest } from "./services/provider-requests-service.js?v=10.0.6";
 import { addAlMarjTestRestaurantsAdmin, addRegionAdmin, addTownAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllTownsAdmin, updateProviderAdmin, updateRegionAdmin, updateTownAdmin } from "./services/admin-data-service.js?v=9.9.0";
 import { closeReportAdmin, getReportsAdmin } from "./services/reports-service.js";
 

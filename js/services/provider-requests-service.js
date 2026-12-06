@@ -22,7 +22,7 @@ export async function submitProviderRequest(data, imageFile = null) {
     facebookUrl: data.facebookUrl.trim(), instagramUrl: data.instagramUrl.trim(),
     youtubeUrl: data.youtubeUrl.trim(), tiktokUrl: data.tiktokUrl.trim(),
     referralCode: data.referralCode.trim().toUpperCase(), paymentReference:data.paymentReference, paymentDescription:data.paymentDescription,
-    listingYears: 3, paymentStatus: "awaiting_review", description: data.description.trim(),
+    listingYears: 2, paymentStatus: "awaiting_review", description: data.description.trim(),
     providedItems: Array.isArray(data.providedItems) ? data.providedItems.map(item => item.trim()).filter(Boolean).slice(0, 10) : [],
     imageUrl, imagePath,
     status: "pending", source: "website", createdAt: serverTimestamp()
@@ -52,7 +52,9 @@ export async function approveProviderRequest(requestId, adminUid, billingMode = 
     const snapshot = await transaction.get(requestRef);
     if (!snapshot.exists() || snapshot.data().status !== "pending") throw new Error("الطلب غير موجود أو تمت مراجعته.");
     const data = snapshot.data();
-    const expiresAt = new Date(); expiresAt.setFullYear(expiresAt.getFullYear() + 3);
+    const listingYears = data.listingYears === 2 ? 2 : 3;
+    const expiresAt = new Date();
+    expiresAt.setFullYear(expiresAt.getFullYear() + listingYears);
     transaction.set(providerRef, {
       name:data.name, regionId:data.regionId, townId:data.townId, categoryId:data.categoryId,
       specialtyIds:data.specialtyIds, phone:data.phone, whatsapp:data.whatsapp,

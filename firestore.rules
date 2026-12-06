@@ -78,7 +78,7 @@ service cloud.firestore {
         && request.resource.data.paymentDescription is string && request.resource.data.paymentDescription.size() >= 10 && request.resource.data.paymentDescription.size() <= 300
         // Older forms send the previous fee. New forms omit it.
         && (!request.resource.data.keys().hasAny(['feeUsd']) || request.resource.data.feeUsd == 10)
-        && request.resource.data.listingYears == 3 && request.resource.data.paymentStatus == 'awaiting_review'
+        && request.resource.data.listingYears == 2 && request.resource.data.paymentStatus == 'awaiting_review'
         && request.resource.data.description is string && request.resource.data.description.size() <= 600
         && (!request.resource.data.keys().hasAny(['providedItems']) || validProvidedItems(request.resource.data.providedItems))
         && request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 1500
