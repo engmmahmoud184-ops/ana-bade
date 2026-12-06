@@ -10,7 +10,7 @@ export async function getReferralPayoutsAdmin() {
 
 export const isReferralPayoutPaid = item => !item.requestId || item.status === "paid";
 
-export function saveReferralSettlementAdmin({ requestId, referralCode, amountUsd, status, adminUid }) {
+export function saveReferralSettlementAdmin({ requestId, referralCode, amountUsd, note, status, adminUid }) {
   const code = referralCode.trim().toUpperCase();
   if (!requestId || !code || !["paid", "unpaid"].includes(status)
     || !Number.isFinite(amountUsd) || amountUsd < 0 || amountUsd > 1000000
@@ -20,7 +20,8 @@ export function saveReferralSettlementAdmin({ requestId, referralCode, amountUsd
   const requestRef = doc(db, "providerRequests", requestId);
   const payoutRef = doc(db, "referralPayouts", "registration-" + requestId);
   return runTransaction(db, async transaction => {
-    const [request, payout] = await Promise.all([transaction.get(requestRef), transaction.get(payoutRef)]);
+    const request = await transaction.get(requestRef);
+    const payout = await transaction.get(payoutRef);
     const registration = request.data();
     if (!registration || String(registration.referralCode || "").trim().toUpperCase() !== code) {
       throw new Error("تغيّر رمز المندوب لهذا التسجيل. حدّث الصفحة وحاول مجدداً.");
@@ -31,7 +32,7 @@ export function saveReferralSettlementAdmin({ requestId, referralCode, amountUsd
     }
     transaction.set(payoutRef, {
       requestId, referralCode: code, registrationName: registration.name || "",
-      amountUsd, status, adminUid,
+      amountUsd, note: String(note || "").trim().slice(0, 300), status, adminUid,
       createdAt: previous?.createdAt || serverTimestamp(),
       paidAt: status === "paid" ? previous?.paidAt || serverTimestamp() : null
     });
