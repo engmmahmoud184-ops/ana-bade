@@ -217,19 +217,31 @@ function renderReferrals(savedRegistrationId) {
 
 function renderCollections() {
   const term = $("#finance-search").value.trim().toLocaleLowerCase("ar");
-  const items = approvedRequests().filter(item => `${item.name} ${item.paymentReference || ""} ${item.referralCode || ""} ${item.phone || ""}`.toLocaleLowerCase("ar").includes(term));
+  const settlements = new Map(payouts.filter(item => item.requestId).map(item => [item.requestId, item]));
+  const items = approvedRequests().map(request => {
+    const settlement = settlements.get(request.id);
+    const matchesCode = settlement?.referralCode === String(request.referralCode || "").trim().toUpperCase();
+    return { request, settlement: matchesCode ? settlement : null };
+  }).filter(({ request, settlement }) => [
+    request.name, request.paymentReference, request.referralCode, request.phone, request.paymentDescription, settlement?.note
+  ].join(" ").toLocaleLowerCase("ar").includes(term));
   const list = $("#collections-list");
   list.replaceChildren();
   $("#collections-count").textContent = `${items.length.toLocaleString("en-US")} سجل`;
   if (!items.length) return list.append(make("div", "finance-empty", "لا توجد تحصيلات مطابقة."));
-  items.forEach(item => {
-    const row = make("article", "finance-row");
+  items.forEach(({ request: item, settlement }) => {
+    const paid = settlement && isReferralPayoutPaid(settlement);
+    const row = make("article", "finance-row collection-detail-row");
+    const notes = make("div", "collection-notes");
+    notes.append(info("وصف تحويل الزبون", item.paymentDescription), info("ملاحظة دفعة المندوب", settlement?.note));
     row.append(
       info("المسجّل", item.name),
-      info("المبلغ المقبوض", `${money(item.amountReceivedUsd)} USD`, "finance-positive"),
+      info("المقبوض من الزبون", `${money(item.amountReceivedUsd)} USD`, "finance-positive"),
+      info("المدفوع للمندوب", paid ? `${money(settlement.amountUsd)} USD` : (item.referralCode ? "لم تُسجّل دفعة" : "بدون مندوب")),
       info("رمز المندوب", item.referralCode || "بدون مندوب"),
       info("رقم الطلب", item.paymentReference),
-      info("تاريخ القبول", dateLabel(item.reviewedAt || item.createdAt))
+      info("تاريخ القبول", dateLabel(item.reviewedAt || item.createdAt)),
+      notes
     );
     list.append(row);
   });
