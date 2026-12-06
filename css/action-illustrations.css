@@ -62,6 +62,19 @@
 .site-footer .footer-logo,
 .site-footer .footer-links h2 { color: var(--ink); }
 .site-footer .footer-logo-mark { inline-size: 4.4rem; }
+.site-footer .footer-facebook {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-block-start: .8rem;
+  border-radius: 50%;
+  background: #0866ff;
+  color: #fff;
+  font: bold 1.75rem/1 Arial, sans-serif;
+  text-decoration: none;
+}
+.site-footer .footer-facebook:hover { background: #0754ce; color: #fff; }
 .site-footer .footer-brand p,
 .site-footer .footer-bottom { color: var(--muted); }
 .site-footer .footer-links a,

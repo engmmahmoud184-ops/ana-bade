@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "أنا بدي على فيسبوك":"Ana Bade on Facebook",
     "رسوم نشر مقدم الخدمة هي 15 دولاراً أميركياً لمدة سنتين تبدأ من تاريخ النشر بعد الموافقة والتحقق من الدفع. يتم التحويل عبر Whish Money إلى حساب «أنا بدي» على الرقم 70530939. لا يتم التجديد تلقائياً، وقد يُعطّل السجل عند انتهاء المدة ما لم يتم التجديد.":"The listing fee is USD 15 for two years from publication, following approval and payment verification. Pay via Whish Money to the Ana Bade account at 70530939. Listings do not renew automatically and may be deactivated at the end of the term unless renewed.",
     "أنا بدي":"Ana Bade",
     "أنا بدي - الصفحة الرئيسية":"Ana Bade home page",
@@ -117,6 +118,9 @@
           <span class="footer-logo-mark" aria-hidden="true"></span><strong>أنا بدي</strong>
         </a>
         <p>دليلك للوصول إلى الخدمات والأعمال المحلية في لبنان بسهولة.</p>
+        <a class="footer-facebook" href="https://www.facebook.com/profile.php?id=61596972445436" aria-label="أنا بدي على فيسبوك">
+          <span aria-hidden="true">f</span>
+        </a>
       </div>
       <div class="footer-links">
         <section>
