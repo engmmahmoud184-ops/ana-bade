@@ -79,23 +79,25 @@ function renderSummary() {
 }
 
 function registrationSettlement(registration, group, payout) {
-  const form = make("form", "finance-row referral-settlement");
+  const form = make("form");
+  form.id = "settlement-" + registration.id;
+  const paid = Boolean(payout && isReferralPayoutPaid(payout));
   const amount = make("input");
-  Object.assign(amount, { type:"number", min:"0", max:"1000000", step:"0.01", value:payout?.amountUsd ?? "" });
+  Object.assign(amount, { type:"number", min:"0.01", max:"1000000", step:"0.01", required:true, value:payout?.amountUsd ?? "" });
   amount.setAttribute("aria-label", "المبلغ بالدولار");
   const note = make("input");
   Object.assign(note, { name:"note", maxLength:300, value:payout?.note || "" });
   note.setAttribute("aria-label", "ملاحظة");
-  const status = make("select");
-  for (const [value, label] of [["unpaid", "لم يُدفع"], ["paid", "تم الدفع"]]) {
-    const option = make("option", null, label);
-    option.value = value;
-    status.append(option);
+  const status = make("span", paid ? "settlement-paid" : "settlement-unpaid");
+  if (paid) {
+    const check = make("span", null, "✓");
+    check.setAttribute("aria-hidden", "true");
+    status.append(check, "تم الدفع");
+  } else {
+    status.textContent = "لم يُدفع";
   }
-  status.value = payout?.status || "unpaid";
-  status.setAttribute("aria-label", "حالة الدفع");
-  for (const field of [amount, note, status]) field.setAttribute("form", form.id);
-  const submit = make("button", "secondary-button", "حفظ");
+  for (const field of [amount, note]) field.setAttribute("form", form.id);
+  const submit = make("button", "secondary-button", paid ? "Update" : "حفظ");
   submit.type = "submit";
   const feedback = make("small");
   feedback.setAttribute("role", "status");
@@ -105,7 +107,7 @@ function registrationSettlement(registration, group, payout) {
     submit.disabled = true;
     feedback.textContent = "";
     try {
-      await saveReferralSettlementAdmin({ requestId:registration.id, referralCode:group.code, amountUsd:Number(amount.value), note:note.value, status:status.value, adminUid:currentAdmin.uid });
+      await saveReferralSettlementAdmin({ requestId:registration.id, referralCode:group.code, amountUsd:Number(amount.value), note:note.value, status:"paid", adminUid:currentAdmin.uid });
       feedback.textContent = "تم الحفظ.";
       await loadFinance(registration.id);
     } catch (error) {
