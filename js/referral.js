@@ -2,6 +2,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https:/
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
+import { isReferralPayoutPaid } from "./services/referral-payouts-service.js?v=10.1.3";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; };
@@ -33,9 +34,12 @@ function renderRegistrations() {
   list.replaceChildren();
   $("#referral-results-count").textContent = `${items.length.toLocaleString("en-US")} تسجيل`;
   if (!items.length) return list.append(make("div", "finance-empty", term ? "لا توجد نتائج مطابقة." : "لم يسجّل أحد على رمزك بعد."));
+  const byRequest = new Map(payouts.filter(item => item.requestId).map(item => [item.requestId, item]));
   items.forEach(item => {
+    const payout = byRequest.get(item.id);
+    const paid = payout && isReferralPayoutPaid(payout);
     const row = make("article", "finance-row");
-    row.append(info("الاسم أو البزنس", item.name), info("الحالة", statusLabel(item.status)), info("تاريخ التسجيل", dateLabel(item.createdAt)), info("تاريخ القرار", dateLabel(item.reviewedAt)));
+    row.append(info("الاسم أو البزنس", item.name), info("الحالة", statusLabel(item.status)), info("تاريخ التسجيل", dateLabel(item.createdAt)), info("تاريخ القرار", dateLabel(item.reviewedAt)), info("حالة المحاسبة", paid ? "تمّت المحاسبة" : "لم تتمّ المحاسبة"), info("المبلغ المدفوع", paid ? money(payout.amountUsd) + " USD" : "—"));
     list.append(row);
   });
 }
@@ -43,11 +47,12 @@ function renderRegistrations() {
 function renderPayouts() {
   const list = $("#referral-payouts");
   list.replaceChildren();
-  $("#referral-payouts-count").textContent = `${payouts.length.toLocaleString("en-US")} دفعة`;
-  if (!payouts.length) return list.append(make("div", "finance-empty", "لا توجد دفعات مسجلة لك بعد."));
-  payouts.forEach(item => {
+  const paid = payouts.filter(isReferralPayoutPaid);
+  $("#referral-payouts-count").textContent = `${paid.length.toLocaleString("en-US")} دفعة`;
+  if (!paid.length) return list.append(make("div", "finance-empty", "لا توجد دفعات مسجلة لك بعد."));
+  paid.forEach(item => {
     const row = make("article", "finance-row");
-    row.append(info("المبلغ", `${money(item.amountUsd)} USD`, "finance-positive"), info("التاريخ", dateLabel(item.createdAt)), info("الملاحظة", item.note));
+    row.append(info("الاسم أو البزنس", item.registrationName || "دفعة سابقة غير مرتبطة بتسجيل"), info("المبلغ", `${money(item.amountUsd)} USD`, "finance-positive"), info("التاريخ", dateLabel(item.paidAt || item.createdAt)), info("الملاحظة", item.note));
     list.append(row);
   });
 }
@@ -63,7 +68,7 @@ async function loadReferralData() {
   $("#referral-registrations-count").textContent = registrations.length.toLocaleString("en-US");
   $("#referral-approved-count").textContent = registrations.filter(item => item.status === "approved").length.toLocaleString("en-US");
   $("#referral-pending-count").textContent = registrations.filter(item => item.status === "pending").length.toLocaleString("en-US");
-  $("#referral-paid-total").textContent = `${money(payouts.reduce((sum, item) => sum + Number(item.amountUsd || 0), 0))} USD`;
+  $("#referral-paid-total").textContent = `${money(payouts.filter(isReferralPayoutPaid).reduce((sum, item) => sum + Number(item.amountUsd || 0), 0))} USD`;
   renderRegistrations();
   renderPayouts();
 }

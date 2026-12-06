@@ -3,7 +3,7 @@ import { doc, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.1
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
-import { addReferralPayoutAdmin, getReferralPayoutsAdmin } from "./services/referral-payouts-service.js";
+import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.3";
 import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin } from "./services/referral-accounts-service.js";
 
 const $ = selector => document.querySelector(selector);
@@ -69,27 +69,50 @@ function referralGroups() {
 function renderSummary() {
   const approved = approvedRequests();
   const collected = approved.reduce((sum, item) => sum + (Number(item.amountReceivedUsd) || 0), 0);
-  const paid = payouts.reduce((sum, item) => sum + (Number(item.amountUsd) || 0), 0);
+  const paid = payouts.filter(isReferralPayoutPaid).reduce((sum, item) => sum + (Number(item.amountUsd) || 0), 0);
   $("#collected-total").textContent = `${money(collected)} USD`;
   $("#collection-count").textContent = approved.filter(item => Number(item.amountReceivedUsd) > 0).length.toLocaleString("en-US");
   $("#payout-total").textContent = `${money(paid)} USD`;
   $("#referral-count").textContent = referralGroups().length.toLocaleString("en-US");
 }
 
-async function recordPayout(code) {
-  const entered = prompt(`المبلغ المدفوع للمندوب ${code} بالدولار`, "");
-  if (entered === null) return;
-  const amountUsd = Number(String(entered).replace(",", "."));
-  if (!Number.isFinite(amountUsd) || amountUsd <= 0) return alert("أدخل مبلغاً صحيحاً أكبر من صفر.");
-  const note = prompt("ملاحظة أو رقم مرجع التحويل (اختياري)", "") ?? "";
-  if (!confirm(`تسجيل دفعة ${money(amountUsd)} USD للمندوب ${code}؟`)) return;
-  try {
-    await addReferralPayoutAdmin({ referralCode:code, amountUsd, note, adminUid:currentAdmin.uid });
-    await loadFinance();
-  } catch (error) {
-    console.error(error);
-    alert(error?.message || "تعذر تسجيل الدفعة.");
+function registrationSettlement(registration, group, payout) {
+  const form = make("form", "finance-row referral-settlement");
+  const amountLabel = make("label", "field", "مبلغ المندوب (USD)");
+  const amount = make("input");
+  Object.assign(amount, { type:"number", min:"0", max:"1000000", step:"0.01", value:payout?.amountUsd ?? "" });
+  amountLabel.append(amount);
+  const statusLabel = make("label", "field", "حالة المحاسبة");
+  const status = make("select");
+  for (const [value, label] of [["unpaid", "لم تتمّ المحاسبة"], ["paid", "تمّت المحاسبة"]]) {
+    const option = make("option", null, label);
+    option.value = value;
+    status.append(option);
   }
+  status.value = payout?.status || "unpaid";
+  statusLabel.append(status);
+  const submit = make("button", "secondary-button", "حفظ");
+  submit.type = "submit";
+  const feedback = make("small");
+  feedback.setAttribute("role", "status");
+  const actions = make("div");
+  actions.append(submit, feedback);
+  form.append(info("الاسم أو البزنس", registration.name), info("رقم الطلب", registration.paymentReference), amountLabel, statusLabel, actions);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    feedback.textContent = "";
+    try {
+      await saveReferralSettlementAdmin({ requestId:registration.id, referralCode:group.code, amountUsd:Number(amount.value), status:status.value, adminUid:currentAdmin.uid });
+      await loadFinance();
+    } catch (error) {
+      console.error(error);
+      feedback.textContent = error.message || "تعذّر حفظ المحاسبة.";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
 }
 
 function prepareReferralAccount(group) {
@@ -108,12 +131,13 @@ async function toggleReferralAccount(group) {
 
 function renderReferrals() {
   const grid = $("#referrals-grid");
+  const openGroups = new Set([...grid.querySelectorAll("details[open]")].map(item => item.dataset.code));
   grid.replaceChildren();
   const groups = referralGroups();
   if (!groups.length) return grid.append(make("div", "finance-empty providers-empty", "لا توجد رموز مندوبين مرتبطة بالتسجيلات بعد."));
   groups.forEach(group => {
     const collected = group.requests.reduce((sum, item) => sum + (Number(item.amountReceivedUsd) || 0), 0);
-    const paid = group.payouts.reduce((sum, item) => sum + (Number(item.amountUsd) || 0), 0);
+    const paid = group.payouts.filter(isReferralPayoutPaid).reduce((sum, item) => sum + (Number(item.amountUsd) || 0), 0);
     const card = make("article", "referral-ledger-card");
     card.append(make("h3", null, group.code));
     const values = make("div", "ledger-values");
@@ -121,17 +145,13 @@ function renderReferrals() {
       info("التسجيلات", group.requests.length.toLocaleString("en-US")),
       info("المحصّل من تسجيلاته", `${money(collected)} USD`),
       info("المدفوع له", `${money(paid)} USD`),
-      info("آخر دفعة", dateLabel(group.payouts[0]?.createdAt)),
+      info("آخر دفعة", dateLabel(group.payouts.filter(isReferralPayoutPaid).map(item => item.paidAt || item.createdAt).sort((a, b) => (b?.seconds || 0) - (a?.seconds || 0))[0])),
       info("دخول المندوب", group.account ? (group.account.isActive === true ? "مفعّل" : "موقوف") : "غير مربوط")
     );
-    const pay = make("button", "secondary-button", "تسجيل دفعة للمندوب");
-    pay.type = "button";
-    pay.addEventListener("click", () => recordPayout(group.code));
     const toggleButton = make("button", group.account?.isActive === true ? "danger-button" : "secondary-button", group.account?.isActive === true ? "إيقاف الدخول" : "تفعيل الدخول");
     toggleButton.type = "button";
     toggleButton.addEventListener("click", () => toggleReferralAccount(group));
     const actions = make("div", "item-actions");
-    actions.append(pay);
     if (group.account) actions.append(toggleButton);
     else {
       const createButton = make("button", "plain-button", "إنشاء حساب دخول");
@@ -140,6 +160,15 @@ function renderReferrals() {
       actions.append(createButton);
     }
     card.append(values, actions);
+    if (group.requests.length) {
+      const settlements = make("details");
+      settlements.dataset.code = group.code;
+      settlements.open = openGroups.has(group.code);
+      settlements.append(make("summary", null, "محاسبة التسجيلات"));
+      const byRequest = new Map(group.payouts.filter(item => item.requestId).map(item => [item.requestId, item]));
+      group.requests.forEach(item => settlements.append(registrationSettlement(item, group, byRequest.get(item.id))));
+      card.append(settlements);
+    }
     grid.append(card);
   });
 }
@@ -167,14 +196,16 @@ function renderCollections() {
 function renderPayouts() {
   const list = $("#payouts-list");
   list.replaceChildren();
-  $("#payouts-count").textContent = `${payouts.length.toLocaleString("en-US")} دفعة`;
-  if (!payouts.length) return list.append(make("div", "finance-empty", "لم تُسجّل دفعات للمندوبين بعد."));
-  payouts.forEach(item => {
+  const paid = payouts.filter(isReferralPayoutPaid);
+  $("#payouts-count").textContent = `${paid.length.toLocaleString("en-US")} دفعة`;
+  if (!paid.length) return list.append(make("div", "finance-empty", "لم تُسجّل دفعات للمندوبين بعد."));
+  paid.forEach(item => {
     const row = make("article", "finance-row");
     row.append(
       info("رمز المندوب", item.referralCode),
       info("المبلغ المدفوع", `${money(item.amountUsd)} USD`, "finance-positive"),
-      info("التاريخ", dateLabel(item.createdAt)),
+      info("التاريخ", dateLabel(item.paidAt || item.createdAt)),
+      info("الاسم أو البزنس", item.registrationName || "دفعة سابقة غير مرتبطة بتسجيل"),
       info("الملاحظة", item.note),
       info("سجّلها", item.adminUid)
     );

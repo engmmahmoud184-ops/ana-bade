@@ -1,4 +1,4 @@
-import { addDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { collection, doc, getDocs, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { db } from "../firebase.js";
 
 export async function getReferralPayoutsAdmin() {
@@ -7,15 +7,33 @@ export async function getReferralPayoutsAdmin() {
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 }
 
-export function addReferralPayoutAdmin({ referralCode, amountUsd, note, adminUid }) {
-  const amount = Number(amountUsd);
-  if (!referralCode?.trim()) throw new Error("رمز المندوب مطلوب.");
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) throw new Error("المبلغ غير صالح.");
-  return addDoc(collection(db, "referralPayouts"), {
-    referralCode:referralCode.trim().toUpperCase(),
-    amountUsd:amount,
-    note:String(note || "").trim().slice(0, 300),
-    adminUid,
-    createdAt:serverTimestamp()
+
+export const isReferralPayoutPaid = item => !item.requestId || item.status === "paid";
+
+export function saveReferralSettlementAdmin({ requestId, referralCode, amountUsd, status, adminUid }) {
+  const code = referralCode.trim().toUpperCase();
+  if (!requestId || !code || !["paid", "unpaid"].includes(status)
+    || !Number.isFinite(amountUsd) || amountUsd < 0 || amountUsd > 1000000
+    || Number(amountUsd.toFixed(2)) !== amountUsd || (status === "paid" && amountUsd === 0)) {
+    throw new Error("أدخل مبلغاً صحيحاً، أكبر من صفر عند تسجيل المحاسبة.");
+  }
+  const requestRef = doc(db, "providerRequests", requestId);
+  const payoutRef = doc(db, "referralPayouts", "registration-" + requestId);
+  return runTransaction(db, async transaction => {
+    const [request, payout] = await Promise.all([transaction.get(requestRef), transaction.get(payoutRef)]);
+    const registration = request.data();
+    if (!registration || String(registration.referralCode || "").trim().toUpperCase() !== code) {
+      throw new Error("تغيّر رمز المندوب لهذا التسجيل. حدّث الصفحة وحاول مجدداً.");
+    }
+    const previous = payout.data();
+    if (previous && (previous.requestId !== requestId || previous.referralCode !== code)) {
+      throw new Error("هذا التسجيل مرتبط بدفعة لمندوب آخر.");
+    }
+    transaction.set(payoutRef, {
+      requestId, referralCode: code, registrationName: registration.name || "",
+      amountUsd, status, adminUid,
+      createdAt: previous?.createdAt || serverTimestamp(),
+      paidAt: status === "paid" ? previous?.paidAt || serverTimestamp() : null
+    });
   });
 }
