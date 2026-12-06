@@ -32,18 +32,84 @@
   line-height: 1;
 }
 
-.home-page .site-footer .footer-cta {
+.site-header .referral-login-link,
+.site-footer .footer-links a[href="referral.html"] {
   display: inline-flex;
   align-items: center;
-  gap: .45rem;
+  gap: .35rem;
 }
 
-.home-page .site-footer .footer-cta::before {
+:is(.site-header .referral-login-link,.site-footer .footer-links a[href="referral.html"])::before {
+  content: "";
+  inline-size: clamp(1.15rem, 2vw, 1.5rem);
+  block-size: clamp(1.15rem, 2vw, 1.5rem);
+  flex: none;
+  background: url("../assets/referral-badge.png") center / contain no-repeat;
+}
+
+.legal-footer.site-footer {
+  color: var(--ink);
+  background: #f2f7f3;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.site-footer .footer-main {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(11rem, .8fr);
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.site-footer .footer-logo,
+.site-footer .footer-links h2 { color: var(--ink); }
+.site-footer .footer-logo-mark { inline-size: 4.4rem; }
+.site-footer .footer-brand p,
+.site-footer .footer-bottom { color: var(--muted); }
+.site-footer .footer-links a,
+.site-footer .footer-bottom a { color: var(--brand-dark); }
+.site-footer :is(.footer-links,.footer-bottom) a:hover {
+  color: var(--brand-hover);
+  text-decoration: underline;
+}
+
+.site-footer .footer-bottom {
+  background: #e8f1eb;
+  border-color: var(--line);
+}
+
+.site-footer .footer-bottom nav { width: auto; }
+
+.site-footer .footer-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 3.2rem;
+  color: #fff;
+  background: var(--brand);
+  border-radius: .8rem;
+  box-shadow: none;
+}
+
+.site-footer .footer-cta:hover { color: #fff; background: var(--brand-hover); }
+.site-footer a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+
+.site-footer .footer-cta::before {
   content: "";
   inline-size: 1.65rem;
   block-size: 1.65rem;
   flex: 0 0 1.65rem;
   background: url("../assets/home-action-illustrations.png") 0% 100% / 200% 200% no-repeat;
+}
+
+@media (max-width: 62rem) {
+  .site-footer .footer-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .site-footer .footer-cta { grid-column: 1 / -1; justify-self: start; }
+}
+
+@media (max-width: 42rem) {
+  .site-footer .footer-main { grid-template-columns: minmax(0, 1fr); }
+  .site-footer .footer-cta { justify-self: stretch; }
 }
 
 .steps-list .step-illustration {

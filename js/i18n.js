@@ -1,5 +1,8 @@
 (() => {
   const translations = {
+    "أنا بدي":"Ana Bade",
+    "أنا بدي - الصفحة الرئيسية":"Ana Bade home page",
+    "© 2026 أنا بدي":"© 2026 Ana Bade",
     "ماذا يقدّم؟":"What they offer",
     "شكراً لك. سنراجع الدفع قبل نشر خدمتك.":"Thank you. We’ll verify your payment before publishing your listing.",
     "الخطوة التالية: دفع الاشتراك":"Next step: Pay your subscription",
@@ -106,7 +109,37 @@
     [/^(\d+) خيارات متاحة$/, "$1 options available"],
     [/^(.+) في (.+)$/, "$1 in $2"]
   ];
-  const footerHtml = '<div class="footer-main"><div class="footer-brand"><a href="index.html" class="footer-logo" aria-label="أنا بدي - الصفحة الرئيسية"><span class="footer-logo-mark" aria-hidden="true"></span><strong>أنا بدي</strong></a><p>دليلك للوصول إلى الخدمات والأعمال المحلية في لبنان بسهولة.</p></div><div class="footer-links"><section><h2>استكشف</h2><a href="index.html#smart-search-title">ابحث عن خدمة</a><a href="index.html#popular-title">الخدمات</a><a href="index.html#regions-title">المناطق</a></section><section><h2>لأصحاب الخدمات</h2><a href="add-service.html">أضف خدمتك</a><a href="referral.html">دخول المندوب</a><a href="contact.html">تواصل معنا</a></section></div><a class="footer-cta" href="add-service.html"><span>أضف خدمتك إلى الدليل</span><b aria-hidden="true">←</b></a></div><div class="footer-bottom"><span>© 2026 Ana Bade · لبنان / Lebanon</span><nav aria-label="روابط قانونية"><a href="privacy.html">الخصوصية</a><a href="terms.html">الشروط</a><a href="disclaimer.html">إخلاء المسؤولية</a></nav></div>';
+  const footerHtml = `
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo" aria-label="أنا بدي - الصفحة الرئيسية">
+          <span class="footer-logo-mark" aria-hidden="true"></span><strong>أنا بدي</strong>
+        </a>
+        <p>دليلك للوصول إلى الخدمات والأعمال المحلية في لبنان بسهولة.</p>
+      </div>
+      <div class="footer-links">
+        <section>
+          <h2>استكشف</h2>
+          <a href="index.html#smart-search-title">ابحث عن خدمة</a>
+          <a href="index.html#popular-title">فئات الخدمات</a>
+          <a href="index.html#regions-title">المناطق</a>
+        </section>
+        <section>
+          <h2>لأصحاب الخدمات</h2>
+          <a href="referral.html">دخول المندوب</a>
+          <a href="contact.html">تواصل معنا</a>
+        </section>
+      </div>
+      <a class="footer-cta" href="add-service.html">أضف خدمتك إلى الدليل</a>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 أنا بدي</span>
+      <nav aria-label="روابط قانونية">
+        <a href="privacy.html">الخصوصية</a>
+        <a href="terms.html">الشروط</a>
+        <a href="disclaimer.html">إخلاء المسؤولية</a>
+      </nav>
+    </div>`;
   const compactFooterHtml = '<span>© 2026 Ana Bade · لبنان / Lebanon</span><nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimer.html">Disclaimer</a><a href="contact.html">Contact & Reports</a></nav>';
   const language = () => localStorage.getItem("anaBadeLanguage") === "en" ? "en" : "ar";
   const westernDigits = value => String(value).replace(/[٠-٩]/g, digit => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(digit)]);
