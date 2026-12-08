@@ -22,7 +22,8 @@
     .stat-overview { --stat-icon-position:0% 0%; }
     .stat-providers { --stat-icon-position:100% 0%; }
     .stat-visits { --stat-icon-position:0% 100%; }
-    .live-stats{display:grid!important;grid-template-columns:1.25fr 1fr 1fr!important;gap:.8rem!important;margin:0 0 1.5rem!important}.live-stats-intro,.live-stats article{display:flex!important;min-height:5.6rem!important;padding:1rem 1.15rem!important;align-items:center!important;gap:.85rem!important;background:#fff!important;border:1px solid #dce8e0!important;border-radius:1rem!important}.live-stats-intro{color:#fff!important;background:linear-gradient(135deg,#034b33,#087a3f)!important}.live-stats-intro div,.live-stats article div{display:flex!important;flex-direction:column!important}.live-stats article strong{color:#034b33!important;font-size:clamp(1.35rem,3vw,1.85rem)!important}
+    .live-stats .stat-contacts { background-image:url("assets/home-benefit-illustrations.png");background-position:0% 100%; }
+    .live-stats{display:grid!important;grid-template-columns:1.25fr repeat(3,minmax(0,1fr))!important;gap:.8rem!important;margin:0 0 1.5rem!important}.live-stats-intro,.live-stats article{display:flex!important;min-height:5.6rem!important;padding:1rem 1.15rem!important;align-items:center!important;gap:.85rem!important;background:#fff!important;border:1px solid #dce8e0!important;border-radius:1rem!important}.live-stats-intro{color:#fff!important;background:linear-gradient(135deg,#034b33,#087a3f)!important}.live-stats-intro div,.live-stats article div{display:flex!important;flex-direction:column!important}.live-stats article strong{color:#034b33!important;font-size:clamp(1.35rem,3vw,1.85rem)!important}
     .popular-services{margin:0 0 3.5rem!important;padding:clamp(1.35rem,4vw,2.2rem)!important;background:linear-gradient(145deg,#f0f8f2,#fff)!important;border:1px solid #d6e8dc!important;border-radius:1.5rem!important;box-shadow:0 1rem 2.8rem rgba(3,75,51,.07)!important}
     .popular-services .section-intro{display:flex!important;align-items:end!important;justify-content:space-between!important;gap:2rem!important;margin-bottom:1.4rem!important}
     .service-shortcuts{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1.1rem!important;width:100%!important}
@@ -38,7 +39,8 @@
     .service-shortcuts>a>strong{display:block!important;align-self:end!important;font-size:1.08rem!important;text-decoration:none!important}.service-shortcuts>a>small{display:block!important;align-self:start!important;margin-top:.15rem!important;color:#5d7169!important;text-decoration:none!important}.service-shortcuts>a::after{content:"اختار منطقتك  ←"!important;grid-column:2!important;align-self:end!important;margin-top:.55rem!important;color:#087a3f!important;font-size:.76rem!important;font-weight:800!important;text-decoration:none!important}
     .how-it-works{display:grid!important;grid-template-columns:.85fr 1.15fr!important;gap:clamp(2rem,6vw,5rem)!important;margin-bottom:2rem!important;padding:clamp(1.5rem,5vw,3.5rem)!important;color:#fff!important;background:linear-gradient(135deg,#032f23,#034b33)!important;border-radius:1.5rem!important}.steps-list{display:grid!important;gap:.8rem!important;list-style:none!important}.trust-strip{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:.8rem!important}.provider-invite{display:grid!important;grid-template-columns:3.8rem 1fr auto!important;gap:1.2rem!important;align-items:center!important}
     @media(max-width:60rem){.service-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-    @media(max-width:48rem){.live-stats{grid-template-columns:1fr 1fr!important}.live-stats-intro{grid-column:1/-1!important}.popular-services .section-intro{align-items:start!important;flex-direction:column!important;gap:.45rem!important}.how-it-works{grid-template-columns:1fr!important}.trust-strip{grid-template-columns:1fr!important}}
+    @media(max-width:60rem){.live-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}.live-stats-intro{grid-column:1/-1!important}}
+    @media(max-width:48rem){.live-stats{grid-template-columns:1fr 1fr!important}.live-stats article:last-child{grid-column:1/-1}.popular-services .section-intro{align-items:start!important;flex-direction:column!important;gap:.45rem!important}.how-it-works{grid-template-columns:1fr!important}.trust-strip{grid-template-columns:1fr!important}}
     @media(max-width:34rem){.popular-services{padding:1.1rem!important;border-radius:1rem!important}.service-shortcuts{grid-template-columns:1fr!important;gap:.8rem!important}.provider-invite{grid-template-columns:3.2rem 1fr!important}.provider-invite>a{grid-column:1/-1!important}}
     .language-en .steps-list{gap:1rem!important}.language-en .steps-list li{display:grid!important;grid-template-columns:3rem minmax(0,1fr)!important;gap:1rem!important;align-items:center!important;padding:1rem!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:1rem!important}.language-en .steps-list li>div,.language-en .trust-strip article>div{display:flex!important;min-width:0!important;flex-direction:column!important;gap:.25rem!important}.language-en .steps-list strong,.language-en .steps-list small,.language-en .trust-strip strong,.language-en .trust-strip small{display:block!important;line-height:1.45!important}.language-en .trust-strip article{display:grid!important;grid-template-columns:2.8rem minmax(0,1fr)!important;gap:.9rem!important;align-items:center!important;padding:1.1rem!important}.language-en .how-copy,.language-en .trust-strip{text-align:left!important}
   </style>
@@ -86,10 +88,11 @@
       </div>
     </section>
 
-    <section class="live-stats" lang="en" dir="ltr" aria-label="Ana Bade statistics">
-      <div class="live-stats-intro"><span class="stat-illustration stat-overview" aria-hidden="true"></span><div><strong>Ana Bade in numbers</strong><small>Automatically updated statistics</small></div></div>
-      <article><span class="stat-illustration stat-providers" aria-hidden="true"></span><div><strong id="providers-stat" aria-live="polite">—</strong><small>Published service providers</small></div></article>
-      <article><span class="stat-illustration stat-visits" aria-hidden="true"></span><div><strong id="visits-stat" aria-live="polite">—</strong><small>Website visits</small></div></article>
+    <section class="live-stats" aria-label="أنا بدي بالأرقام">
+      <div class="live-stats-intro"><span class="stat-illustration stat-overview" aria-hidden="true"></span><div><strong>أنا بدي بالأرقام</strong><small>إحصاءات تتحدث تلقائيًا</small></div></div>
+      <article><span class="stat-illustration stat-providers" aria-hidden="true"></span><div><strong id="providers-stat" aria-live="polite">—</strong><small>مقدمو الخدمات المنشورون</small></div></article>
+      <article><span class="stat-illustration stat-visits" aria-hidden="true"></span><div><strong id="visits-stat" aria-live="polite">—</strong><small>زيارات الموقع</small></div></article>
+      <article><span class="stat-illustration stat-contacts" aria-hidden="true"></span><div><strong id="contacts-stat" aria-live="polite">—</strong><small>مرّات التواصل</small></div></article>
     </section>
 
     <section class="popular-services" aria-labelledby="popular-title">
@@ -185,7 +188,8 @@
   </script>
   <script type="module" src="js/home.js?v=9.9.0"></script>
   <script type="module" src="js/smart-search.js?v=10.0.13"></script>
-<script src="js/i18n.js?v=10.1.5"></script></body>
+  <script type="module" src="js/home-contact-stats.js"></script>
+<script src="js/i18n.js?v=10.1.6"></script></body>
 </html>
 
 

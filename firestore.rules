@@ -55,6 +55,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
     }
+    match /publicStats/contacts {
+      function validContactCount() {
+        return request.resource.data.keys().hasOnly(['clicks', 'updatedAt'])
+          && request.resource.data.clicks is int
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow get: if true;
+      allow create: if validContactCount() && request.resource.data.clicks == 1;
+      allow update: if validContactCount() && request.resource.data.clicks == resource.data.clicks + 1;
+    }
     match /providerRequests/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','feeUsd','listingYears','paymentStatus','description','providedItems','imageUrl','imagePath','status','source','createdAt'])
         && request.resource.data.keys().hasAll(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','listingYears','paymentStatus','description','imageUrl','imagePath','status','source','createdAt'])

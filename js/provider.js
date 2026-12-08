@@ -3,6 +3,7 @@ import { getTownById } from "./services/towns-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { showNotice } from "./ui.js";
+import { recordContactClick } from "./services/contact-stats-service.js";
 
 const params = new URLSearchParams(location.search);
 const providerId = params.get("id");
@@ -32,6 +33,13 @@ function addAction(container, label, href, className, icon = "", external = fals
   text.textContent = label;
   link.append(text);
   if (external) { link.target = "_blank"; link.rel = "noopener"; }
+  if (params.get("preview") !== "admin") {
+    const countClick = () => recordContactClick().catch(error => console.error("Unable to record contact click.", error));
+    link.addEventListener("click", countClick);
+    link.addEventListener("auxclick", event => {
+      if (event.button === 1) countClick();
+    });
+  }
   container.append(link);
 }
 

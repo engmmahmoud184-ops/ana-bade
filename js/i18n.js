@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "مرّات التواصل":"Contact actions",
     "(أنا بدي)":"(ANABADDE)",
     "(بـ)":"(IN)",
     "أنا بدي على فيسبوك":"Ana Bade on Facebook",
