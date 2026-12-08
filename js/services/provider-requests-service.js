@@ -1,17 +1,29 @@
 import { collection, doc, getDocs, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
-import { getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
+import { getDownloadURL, ref, uploadBytesResumable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
 import { db, storage } from "../firebase.js";
 
-export async function submitProviderRequest(data, imageFile = null) {
+export async function submitProviderRequest(data, imageFile = null, onProgress = () => {}) {
   const requestRef = doc(collection(db, "providerRequests"));
   let imageUrl = "";
   let imagePath = "";
   if (imageFile) {
-    const extension = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" }[imageFile.type];
-    if (!extension || imageFile.size > 3 * 1024 * 1024) throw new Error("invalid-image");
-    imagePath = `provider-images/${requestRef.id}/business.${extension}`;
-    const snapshot = await uploadBytes(ref(storage, imagePath), imageFile, { contentType:imageFile.type });
+    if (imageFile.type !== "image/webp" || imageFile.size <= 0 || imageFile.size > 512 * 1024) throw new Error("invalid-image");
+    onProgress({ stage:"upload", percent:0 });
+    imagePath = `provider-images/${requestRef.id}/business.webp`;
+    const task = uploadBytesResumable(ref(storage, imagePath), imageFile, { contentType:imageFile.type });
+    const unsubscribe = task.on("state_changed", snapshot => {
+      onProgress({ stage:"upload", percent:Math.floor(100 * snapshot.bytesTransferred / snapshot.totalBytes) });
+    }, () => {});
+    let snapshot;
+    try {
+      snapshot = await task;
+    } finally {
+      unsubscribe();
+    }
+    onProgress({ stage:"save" });
     imageUrl = await getDownloadURL(snapshot.ref);
+  } else {
+    onProgress({ stage:"save" });
   }
   await setDoc(requestRef, {
     name: data.name.trim(), regionId: data.regionId, townId: data.townId,

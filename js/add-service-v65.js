@@ -2,8 +2,9 @@ import { getActiveRegions } from "./services/regions-service.js";
 import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
-import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.6";
+import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.7";
 import { createPaymentIdentity } from "./payment-reference.js?v=10.0.7";
+import { prepareBusinessImage } from "./prepare-business-image.js";
 
 const form = document.querySelector("#provider-form");
 const region = document.querySelector("#region");
@@ -13,6 +14,7 @@ const specialty = document.querySelector("#specialty");
 const referralInput = document.querySelector("#referral-code");
 const button = document.querySelector("#submit-button");
 const status = document.querySelector("#form-status");
+const uploadProgress = document.querySelector("#request-upload-progress");
 const imageInput = document.querySelector("#business-image");
 const imagePreviewWrap = document.querySelector("#image-preview-wrap");
 const imagePreview = document.querySelector("#image-preview");
@@ -23,11 +25,28 @@ const providedItemsCount = document.querySelector("#provided-items-count");
 const addProvidedItemButton = document.querySelector("#add-provided-item");
 const providedItems = [];
 let previewUrl = "";
+let imagePreparation = null;
+
+function showSubmissionProgress({ stage, percent }) {
+  const en = document.documentElement.lang === "en";
+  uploadProgress.hidden = stage !== "upload";
+  if (stage === "upload") {
+    uploadProgress.value = percent;
+    const message = en ? `Uploading image… ${percent}%` : `جارٍ رفع الصورة… ${percent}%`;
+    uploadProgress.setAttribute("aria-valuetext", message);
+    status.textContent = message;
+  } else {
+    status.textContent = stage === "prepare"
+      ? (en ? "Preparing the image…" : "جارٍ تجهيز الصورة…")
+      : (en ? "Submitting your request…" : "جارٍ إرسال الطلب…");
+  }
+}
 
 referralInput.addEventListener("input", () => { referralInput.value = referralInput.value.toUpperCase(); });
 
 function clearSelectedImage() {
   imageInput.value = "";
+  imagePreparation = null;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = "";
   imagePreview.removeAttribute("src");
@@ -48,6 +67,7 @@ imageInput.addEventListener("change", () => {
   imagePreview.src = previewUrl;
   imagePreviewWrap.classList.remove("hidden");
   status.textContent = "";
+  imagePreparation = prepareBusinessImage(file).then(image => ({ image }), error => ({ error }));
 });
 
 document.querySelector("#remove-image").addEventListener("click", clearSelectedImage);
@@ -165,6 +185,7 @@ function normalizeWebsite(value) {
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
+  if (button.disabled) return;
   if (document.querySelector("#company-site-trap").value) return;
   let websiteUrl;
   try {
@@ -180,10 +201,10 @@ form.addEventListener("submit", async event => {
     providedItemInput.focus();
     return;
   }
-  button.disabled = true; status.textContent = "جارٍ إرسال الطلب…";
+  button.disabled = true;
   try {
     const identity = createPaymentIdentity({providerName:document.querySelector("#name").value,regionLabel:region.options[region.selectedIndex]?.text,townLabel:town.options[town.selectedIndex]?.text,specialtyLabel:specialty.options[specialty.selectedIndex]?.text});
-    await submitProviderRequest({
+    const data = {
       name:document.querySelector("#name").value, regionId:region.value, townId:town.value,
       categoryId:category.value, specialtyId:specialty.value,
       phone:document.querySelector("#phone").value, whatsapp:document.querySelector("#whatsapp").value,
@@ -193,7 +214,15 @@ form.addEventListener("submit", async event => {
       youtubeUrl:document.querySelector("#youtube-url").value, tiktokUrl:document.querySelector("#tiktok-url").value,
       referralCode:document.querySelector("#referral-code").value, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
       description:document.querySelector("#description").value, providedItems:[...providedItems]
-    }, imageInput.files[0] || null);
+    };
+    let image = null;
+    if (imagePreparation) {
+      showSubmissionProgress({ stage:"prepare" });
+      const prepared = await imagePreparation;
+      if (prepared.error) throw prepared.error;
+      image = prepared.image;
+    }
+    await submitProviderRequest(data, image, showSubmissionProgress);
     document.querySelector("#success-reference").textContent = identity.paymentReference;
     document.querySelector(".management-heading").classList.add("hidden");
     form.classList.add("hidden");
@@ -202,7 +231,13 @@ form.addEventListener("submit", async event => {
     successTitle.focus({ preventScroll:true });
     window.scrollTo(0, 0);
   } catch (error) {
-    console.error(error); const code=error?.code||"unknown";status.textContent=`لم يُرسل الطلب. رمز الخطأ: ${code}. حدّث الصفحة وحاول مجدداً، وإذا استمر الخطأ فتأكد من نشر أحدث قواعد Firestore وStorage.`; button.disabled = false;
+    console.error(error);
+    uploadProgress.hidden = true;
+    const en = document.documentElement.lang === "en";
+    status.textContent = error.message === "image-processing-failed"
+      ? (en ? "We couldn’t prepare the image. Try another one or remove it and resubmit." : "تعذّر تجهيز الصورة. جرّب صورة تانية أو احذفها وأعد الإرسال.")
+      : (en ? "We couldn’t submit your request. Please try again." : "تعذّر إرسال الطلب. حاول مجدداً.");
+    button.disabled = false;
   }
 });
 
