@@ -170,6 +170,11 @@
   font-weight: 800;
 }
 
+.search-field-label .search-label-prefix {
+  color: var(--brand);
+  white-space: nowrap;
+}
+
 .search-field-label::before {
   content: "";
   inline-size: 1.4rem;

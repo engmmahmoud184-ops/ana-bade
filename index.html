@@ -9,7 +9,7 @@
   <title>أنا بدي | Ana Bade</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/styles.css?v=7.3.0">
-  <link rel="stylesheet" href="css/redesign.css?v=10.1.1"><link rel="stylesheet" href="css/action-illustrations.css?v=6">
+  <link rel="stylesheet" href="css/redesign.css?v=10.1.1"><link rel="stylesheet" href="css/action-illustrations.css?v=7">
   <style id="homepage-critical">
     .live-stats .stat-illustration {
       --stat-icon-size:clamp(2rem,4vw,3.35rem);
@@ -62,12 +62,12 @@
       <form id="smart-search-form" class="smart-search-form" novalidate>
         <div class="search-sentence">
           <div class="smart-combobox">
-            <label class="search-field-label search-field-service" for="service-search">الخدمة أو الاختصاص</label>
+            <label class="search-field-label search-field-service" for="service-search"><strong class="search-label-prefix">(أنا بدي)</strong><span>الخدمة أو الاختصاص</span></label>
             <input id="service-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="service-suggestions" autocomplete="off" placeholder="مطعم، أستاذ رياضيات أو محل لابتوبات">
             <ul id="service-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
           </div>
           <div class="smart-combobox">
-            <label class="search-field-label search-field-location" for="location-search">المنطقة أو البلدة</label>
+            <label class="search-field-label search-field-location" for="location-search"><strong class="search-label-prefix">(بـ)</strong><span>المنطقة أو البلدة</span></label>
             <input id="location-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-suggestions" autocomplete="off" placeholder="المرج، زحلة أو بيروت">
             <ul id="location-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
           </div>
@@ -185,7 +185,7 @@
   </script>
   <script type="module" src="js/home.js?v=9.9.0"></script>
   <script type="module" src="js/smart-search.js?v=10.0.13"></script>
-<script src="js/i18n.js?v=10.1.4"></script></body>
+<script src="js/i18n.js?v=10.1.5"></script></body>
 </html>
 
 
