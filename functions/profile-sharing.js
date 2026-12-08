@@ -53,15 +53,15 @@ async function readBusinessImage(value) {
   }
 }
 
-async function textLayer(value, { size, color, maxWidth, maxHeight, bold = false }) {
+async function textLayer(value, { size, color, maxWidth, maxHeight, bold = false, singleLine = false }) {
   const markup = `<span foreground="${color}">${escapeMarkup(value)}</span>`;
   const text = sharp({ text:{
     text:markup, font:`Noto Sans Arabic ${bold ? "Bold " : ""}${size}`,
-    fontfile, width:maxWidth, align:"centre", rgba:true
+    fontfile, width:singleLine ? undefined : maxWidth, align:"centre", rgba:true
   } });
   const { data, info } = await text.png().toBuffer({ resolveWithObject:true });
-  if (info.height <= maxHeight) return { input:data, width:info.width, height:info.height };
-  const resized = await sharp(data).resize({ height:maxHeight }).png().toBuffer({ resolveWithObject:true });
+  if (info.height <= maxHeight && info.width <= maxWidth) return { input:data, width:info.width, height:info.height };
+  const resized = await sharp(data).resize({ width:maxWidth, height:maxHeight, fit:"inside" }).png().toBuffer({ resolveWithObject:true });
   return { input:resized.data, width:resized.info.width, height:resized.info.height };
 }
 
@@ -77,37 +77,39 @@ function createProfileThumbnail(source) {
 
 async function createShareCard(name, imageUrl) {
   const background = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    <rect width="1200" height="630" fill="#f1f8f3"/>
-    <path d="M0 0h1200v20H0z" fill="#126641"/>
-    <circle cx="70" cy="18" r="182" fill="#e0efe4"/>
-    <circle cx="1170" cy="639" r="240" fill="#e0efe4"/>
-    <rect x="743" y="113" width="362" height="362" rx="35" fill="#fff" stroke="#b9d4c3" stroke-width="2"/>
-    <rect x="96" y="62" width="130" height="130" rx="24" fill="#fff"/>
-    <path d="M98 505h1004" stroke="#b9d4c3" stroke-width="2"/>
+    <rect width="1200" height="630" fill="#f5faf6"/>
+    <rect width="480" height="630" fill="#e5f2e8"/>
+    <path d="M0 0h1200v14H0z" fill="#126641"/>
+    <path d="M480 14v616" stroke="#c7ddcd" stroke-width="2"/>
+    <rect x="44" y="105" width="392" height="392" rx="42" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
+    <rect x="688" y="168" width="304" height="304" rx="35" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
   </svg>`);
+  const titleLines = name.replace(/\s+\|\s+/, "\n").split("\n", 2);
+  const titleOptions = { size:43, color:"#12372b", maxWidth:632, maxHeight:57, bold:true, singleLine:true };
   const [logo, business, title, arabic, english, siteLabel] = await Promise.all([
-    sharp(brandImage).resize(112,112,{ fit:"contain", background:"#fff" }).png().toBuffer(),
+    sharp(brandImage).resize(358,358,{ fit:"contain", background:"#fff" }).png().toBuffer(),
     (async () => {
       const image = await readBusinessImage(imageUrl);
       if (!image) return null;
       try {
         return await sharp(image, { limitInputPixels:16000000 }).rotate()
-          .resize(322, 322, { fit:"contain", background:"#ffffff" }).png().toBuffer();
+          .resize(276, 276, { fit:"contain", background:"#ffffff" }).png().toBuffer();
       } catch {
         return null;
       }
     })(),
-    textLayer(name.replace(/\s+\|\s+/g, "\n"), { size:50, color:"#12372b", maxWidth:590, maxHeight:150, bold:true }),
-    textLayer("من دليل أنا بدي", { size:25, color:"#126641", maxWidth:550, maxHeight:52, bold:true }),
-    textLayer("From the Ana Bade Directory", { size:19, color:"#526b5e", maxWidth:550, maxHeight:36 }),
-    textLayer("anabadde.com", { size:20, color:"#126641", maxWidth:380, maxHeight:40, bold:true })
+    Promise.all(titleLines.map(line => textLayer(line, titleOptions))),
+    textLayer("صفحة البزنس على دليل أنا بدي", { size:32, color:"#126641", maxWidth:630, maxHeight:55, bold:true, singleLine:true }),
+    textLayer("Business profile on the Ana Bade Directory", { size:23, color:"#415b4d", maxWidth:630, maxHeight:35, singleLine:true }),
+    textLayer("anabadde.com", { size:24, color:"#126641", maxWidth:380, maxHeight:40, bold:true, singleLine:true })
   ]);
   const businessLayer = business
-    ? { input:business, left:763, top:133 }
-    : center(await textLayer([...name.trim()][0] || "أ", { size:140, color:"#126641", maxWidth:300, maxHeight:235, bold:true }), 924, 294);
+    ? { input:business, left:702, top:182 }
+    : center(await textLayer([...name.trim()][0] || "أ", { size:140, color:"#126641", maxWidth:260, maxHeight:235, bold:true }), 840, 320);
   return sharp(background).composite([
-    { input:logo, left:105, top:71 }, businessLayer, center(title, 391, 292),
-    center(arabic, 391, 407), center(english, 391, 456), center(siteLabel, 600, 558)
+    { input:logo, left:61, top:122 }, businessLayer,
+    ...title.map((line, index) => center(line, 840, title.length === 1 ? 542 : 519 + index * 62)),
+    center(arabic, 840, 71), center(english, 840, 126), center(siteLabel, 240, 553)
   ]).jpeg({ quality:87, mozjpeg:true }).toBuffer();
 }
 
@@ -120,7 +122,7 @@ function sharePage(profileUrl, shareUrl, imageUrl, name) {
   <meta property="og:site_name" content="أنا بدي | Ana Bade">
   <meta property="og:url" content="${escapeMarkup(shareUrl)}">
   <meta property="og:title" content="${title}">
-  <meta property="og:description" content="من دليل أنا بدي | From the Ana Bade Directory">
+  <meta property="og:description" content="صفحة البزنس على دليل أنا بدي | Business profile on the Ana Bade Directory">
   <meta property="og:image" content="${escapeMarkup(imageUrl)}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -156,6 +158,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     profileUrl.searchParams.set("id", id);
     const shareUrl = new URL(shareEndpoint);
     shareUrl.searchParams.set("id", id);
+    if (request.query.v === "2") shareUrl.searchParams.set("v", "2");
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", "public, max-age=300");
