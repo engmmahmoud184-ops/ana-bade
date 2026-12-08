@@ -47,8 +47,7 @@ async function readBusinessImage(value) {
       if (size > maxBytes) return null;
       chunks.push(chunk);
     }
-    return await sharp(Buffer.concat(chunks), { limitInputPixels:16000000 })
-      .rotate().resize(322, 322, { fit:"contain", background:"#ffffff" }).png().toBuffer();
+    return Buffer.concat(chunks);
   } catch {
     return null;
   }
@@ -70,6 +69,12 @@ function center(layer, x, y) {
   return { input:layer.input, left:Math.round(x - layer.width / 2), top:Math.round(y - layer.height / 2) };
 }
 
+function createProfileThumbnail(source) {
+  return sharp(source, { limitInputPixels:16000000 }).rotate()
+    .resize({ width:900, height:900, fit:"inside", withoutEnlargement:true })
+    .webp({ quality:87 }).toBuffer();
+}
+
 async function createShareCard(name, imageUrl) {
   const background = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
     <rect width="1200" height="630" fill="#f1f8f3"/>
@@ -82,7 +87,16 @@ async function createShareCard(name, imageUrl) {
   </svg>`);
   const [logo, business, title, arabic, english, siteLabel] = await Promise.all([
     sharp(brandImage).resize(112,112,{ fit:"contain", background:"#fff" }).png().toBuffer(),
-    readBusinessImage(imageUrl),
+    (async () => {
+      const image = await readBusinessImage(imageUrl);
+      if (!image) return null;
+      try {
+        return await sharp(image, { limitInputPixels:16000000 }).rotate()
+          .resize(322, 322, { fit:"contain", background:"#ffffff" }).png().toBuffer();
+      } catch {
+        return null;
+      }
+    })(),
     textLayer(name.replace(/\s+\|\s+/g, "\n"), { size:50, color:"#12372b", maxWidth:590, maxHeight:150, bold:true }),
     textLayer("من دليل أنا بدي", { size:25, color:"#126641", maxWidth:550, maxHeight:52, bold:true }),
     textLayer("From the Ana Bade Directory", { size:19, color:"#526b5e", maxWidth:550, maxHeight:36 }),
@@ -119,6 +133,7 @@ function sharePage(profileUrl, shareUrl, imageUrl, name) {
 }
 
 exports.createShareCard = createShareCard;
+exports.createProfileThumbnail = createProfileThumbnail;
 exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (request, response) => {
   if (!["GET", "HEAD"].includes(request.method)) {
     response.set("Allow", "GET, HEAD").sendStatus(405);
@@ -144,7 +159,15 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", "public, max-age=300");
-    if (request.query.image === "1") {
+    if (request.query.image === "profile") {
+      const source = await readBusinessImage(provider.imageUrl);
+      if (!source) {
+        response.set("Cache-Control", "no-store").status(404).send("Image unavailable.");
+        return;
+      }
+      const image = await createProfileThumbnail(source);
+      response.set("Cache-Control", "public, max-age=300").type("webp").send(image);
+    } else if (request.query.image === "1") {
       response.type("jpeg").send(await createShareCard(name, provider.imageUrl));
     } else {
       response.type("html").send(sharePage(profileUrl.href, shareUrl.href, imageUrl.href, name));

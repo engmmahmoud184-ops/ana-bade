@@ -12,6 +12,8 @@ const categoryId = params.get("category");
 const specialtyId = params.get("specialty");
 const loading = document.querySelector("#profile-loading");
 const profile = document.querySelector("#provider-profile");
+const profilePage = profile.closest(".profile-page");
+const isAdminPreview = params.get("preview") === "admin";
 const localizedName = item => window.AnaBadeI18n?.name(item) || item?.nameAr || item?.nameEn || "";
 const isEnglish = () => window.AnaBadeI18n?.language() === "en";
 const optionalText = value => typeof value === "string" ? value.trim() : "";
@@ -101,6 +103,46 @@ function createGeneratedProfile(element, name, service) {
   element.append(mark, title, subtitle);
 }
 
+function renderProfileAvatar(element, provider, name, specialty) {
+  if (!provider.imageUrl) {
+    createGeneratedProfile(element, name, specialty);
+    return;
+  }
+  const image = document.createElement("img");
+  image.className = "profile-avatar-image";
+  image.alt = "";
+  image.fetchPriority = "high";
+  image.decoding = "async";
+  let original;
+  try { original = new URL(provider.imageUrl, location.href); } catch {}
+  if (!original || !["https:", "http:"].includes(original.protocol)) {
+    createGeneratedProfile(element, name, specialty);
+    return;
+  }
+  const useThumbnail = !isAdminPreview && (original.hostname === "firebasestorage.googleapis.com"
+    || (original.origin === "https://anabadde.com" && original.pathname.startsWith("/assets/")));
+  let canUseOriginal = useThumbnail;
+  image.addEventListener("error", () => {
+    if (canUseOriginal) {
+      canUseOriginal = false;
+      image.src = original.href;
+      return;
+    }
+    element.classList.remove("has-image");
+    createGeneratedProfile(element, name, specialty);
+  });
+  element.classList.add("has-image");
+  element.replaceChildren(image);
+  if (useThumbnail) {
+    const thumbnail = new URL("https://us-central1-anabade.cloudfunctions.net/shareProvider");
+    thumbnail.searchParams.set("id", providerId);
+    thumbnail.searchParams.set("image", "profile");
+    image.src = thumbnail.href;
+  } else {
+    image.src = original.href;
+  }
+}
+
 async function copyProfileUrl(url, status) {
   try {
     await navigator.clipboard.writeText(url);
@@ -117,42 +159,36 @@ async function copyProfileUrl(url, status) {
 }
 
 if (!providerId) {
+  profilePage.classList.remove("profile-pending");
   showNotice(loading, "لم يتم تحديد مقدّم الخدمة.", "ارجع إلى النتائج واختر مقدّم الخدمة.", true);
 } else {
   try {
     const provider = await getProviderById(providerId);
-    if (!provider || (!provider.isActive && params.get("preview") !== "admin")) {
+    if (!provider || (!provider.isActive && !isAdminPreview)) {
       throw new Error("profile-unpublished");
     }
     const resolvedTownId = provider.townId || townId;
     const specialtyIds = Array.isArray(provider.specialtyIds) ? provider.specialtyIds : [];
-    const [town, specialties] = await Promise.all([
+    const classifications = Promise.all([
       resolvedTownId ? getTownById(resolvedTownId).catch(() => null) : null,
       Promise.all(specialtyIds.filter(id => typeof id === "string" && id).map(id => getSpecialtyById(id).catch(() => null)))
     ]);
-    const selectedSpecialty = specialties.find(item => item?.id === specialtyId) || specialties.find(Boolean);
     const resultsUrl = townId && categoryId
       ? `providers.html?town=${encodeURIComponent(townId)}&category=${encodeURIComponent(categoryId)}${specialtyId ? `&specialty=${encodeURIComponent(specialtyId)}` : ""}`
       : "index.html";
     document.querySelector("#results-back-link")?.setAttribute("href", resultsUrl);
     document.title = `${provider.name || "مقدّم خدمة"} | أنا بدي`;
     const providerName = provider.name || "مقدّم خدمة";
-    const specialtyLabel = localizedName(selectedSpecialty) || (isEnglish() ? "Local service" : "خدمة محلية");
+    const defaultSpecialty = isEnglish() ? "Local service" : "خدمة محلية";
     const profileAvatar = document.querySelector("#profile-avatar");
-    if (provider.imageUrl) {
-      profileAvatar.classList.add("has-image");
-      profileAvatar.style.backgroundImage = `url(${JSON.stringify(provider.imageUrl)})`;
-    } else {
-      createGeneratedProfile(profileAvatar, providerName, specialtyLabel);
-    }
+    renderProfileAvatar(profileAvatar, provider, providerName, defaultSpecialty);
     document.querySelector("#profile-name").textContent = providerName;
-    document.querySelector("#profile-specialty").textContent = specialtyLabel;
+    document.querySelector("#profile-specialty").textContent = defaultSpecialty;
     const address = optionalText(provider.address);
     const description = optionalText(provider.description);
-    const locationLabel = [localizedName(town), address].filter(Boolean).join(" · ");
     const locationLine = document.querySelector("#profile-location");
-    locationLine.textContent = locationLabel;
-    locationLine.hidden = !locationLabel;
+    locationLine.textContent = address;
+    locationLine.hidden = !address;
     document.querySelector("#profile-description").textContent = description;
     document.querySelector(".profile-about").hidden = !description;
     const offerings = Array.isArray(provider.providedItems)
@@ -172,7 +208,7 @@ if (!providerId) {
     profileUrl.searchParams.set("id", providerId);
     const previewUrl = new URL("https://us-central1-anabade.cloudfunctions.net/shareProvider");
     previewUrl.searchParams.set("id", providerId);
-    const shareUrl = provider.isActive === true && params.get("preview") !== "admin" ? previewUrl.href : profileUrl.href;
+    const shareUrl = provider.isActive === true && !isAdminPreview ? previewUrl.href : profileUrl.href;
     const shareText = `${providerName}\nمن دليل أنا بدي · From the Ana Bade Directory`;
     const metaDescription = document.querySelector('meta[name="description"]');
     metaDescription.content = `${shareText}. تواصل مباشرةً واطّلع على معلومات الخدمة.`;
@@ -197,9 +233,6 @@ if (!providerId) {
       document.querySelector("#profile-address-block").hidden = false;
       document.querySelector("#profile-address").textContent = address;
     }
-    const tags = document.querySelector("#profile-specialties");
-    specialties.filter(Boolean).forEach(item => { const tag = document.createElement("span"); tag.textContent = localizedName(item); tags.append(tag); });
-    if (!tags.children.length) document.querySelector("#profile-specialties-block").hidden = true;
     const webLinks = document.querySelector("#profile-web-links");
     const socialLinks = document.querySelector("#profile-social-links");
     let onlineLinkCount = 0;
@@ -218,18 +251,6 @@ if (!providerId) {
     webLinks.hidden = !webLinks.children.length;
     socialLinks.hidden = !socialLinks.children.length;
 
-    const sameAs = [provider.facebookUrl, provider.instagramUrl, provider.youtubeUrl, provider.tiktokUrl].filter(Boolean);
-    const structuredData = {
-      "@context":"https://schema.org", "@type":"LocalBusiness", name:providerName,
-      description:provider.description || undefined, image:provider.imageUrl || undefined,
-      telephone:provider.phone || undefined, email:provider.email || undefined,
-      url:provider.websiteUrl || shareUrl, sameAs:sameAs.length ? sameAs : undefined,
-      address:provider.address ? { "@type":"PostalAddress", streetAddress:provider.address, addressLocality:town?.nameAr, addressCountry:"LB" } : undefined
-    };
-    const jsonLd = document.createElement("script");
-    jsonLd.type = "application/ld+json";
-    jsonLd.textContent = JSON.stringify(structuredData);
-    document.head.append(jsonLd);
     const actions = document.querySelector("#profile-actions");
     const callUrl = phoneHref(provider.phone);
     const whatsappUrl = whatsappHref(provider.whatsapp);
@@ -243,7 +264,33 @@ if (!providerId) {
     mobileActions.hidden = !mobileActions.children.length;
     loading.hidden = true;
     profile.hidden = false;
+    const [town, specialties] = await classifications;
+    const selectedSpecialty = specialties.find(item => item?.id === specialtyId) || specialties.find(Boolean);
+    const specialtyLabel = localizedName(selectedSpecialty) || defaultSpecialty;
+    document.querySelector("#profile-specialty").textContent = specialtyLabel;
+    const avatarSpecialty = profileAvatar.querySelector(".generated-profile small");
+    if (avatarSpecialty) avatarSpecialty.textContent = specialtyLabel;
+    const locationLabel = [localizedName(town), address].filter(Boolean).join(" · ");
+    locationLine.textContent = locationLabel;
+    locationLine.hidden = !locationLabel;
+    const tags = document.querySelector("#profile-specialties");
+    specialties.filter(Boolean).forEach(item => { const tag = document.createElement("span"); tag.textContent = localizedName(item); tags.append(tag); });
+    document.querySelector("#profile-specialties-block").hidden = !tags.children.length;
+    profilePage.classList.remove("profile-pending");
+    const sameAs = [provider.facebookUrl, provider.instagramUrl, provider.youtubeUrl, provider.tiktokUrl].filter(Boolean);
+    const structuredData = {
+      "@context":"https://schema.org", "@type":"LocalBusiness", name:providerName,
+      description:provider.description || undefined, image:provider.imageUrl || undefined,
+      telephone:provider.phone || undefined, email:provider.email || undefined,
+      url:provider.websiteUrl || shareUrl, sameAs:sameAs.length ? sameAs : undefined,
+      address:provider.address ? { "@type":"PostalAddress", streetAddress:provider.address, addressLocality:town?.nameAr, addressCountry:"LB" } : undefined
+    };
+    const jsonLd = document.createElement("script");
+    jsonLd.type = "application/ld+json";
+    jsonLd.textContent = JSON.stringify(structuredData);
+    document.head.append(jsonLd);
   } catch (error) {
+    profilePage.classList.remove("profile-pending");
     if (error.message === "profile-unpublished") {
       showNotice(loading, "هذا البروفايل غير منشور.", "يمكن للإدارة فتح المعاينة من قائمة المسجّلين.", true);
     } else {
