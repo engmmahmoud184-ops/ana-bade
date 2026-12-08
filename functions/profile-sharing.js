@@ -5,6 +5,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 
 const site = "https://anabadde.com";
 const shareEndpoint = "https://us-central1-anabade.cloudfunctions.net/shareProvider";
+const shareHosts = new Set(["share.anabadde.com", "anabade-share.web.app", "anabade-share.firebaseapp.com"]);
 const brandImage = path.join(__dirname, "assets", "ana-bade-logo.png");
 const fontfile = path.join(__dirname, "assets", "NotoSansArabic.ttf");
 const width = 1200;
@@ -156,7 +157,9 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const name = (typeof provider.name === "string" ? provider.name.trim().slice(0, 180) : "") || "مقدّم خدمة";
     const profileUrl = new URL("/provider.html", site);
     profileUrl.searchParams.set("id", id);
-    const shareUrl = new URL(shareEndpoint);
+    const forwardedHost = request.get("x-forwarded-host")?.split(",")[0].trim();
+    const shareHost = [forwardedHost, request.hostname].find(host => shareHosts.has(host));
+    const shareUrl = new URL(shareHost ? `https://${shareHost}/p` : shareEndpoint);
     shareUrl.searchParams.set("id", id);
     if (["2", "3"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);

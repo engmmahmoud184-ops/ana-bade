@@ -1,0 +1,15 @@
+{
+  "hosting": {
+    "site": "anabade-share",
+    "public": "hosting-share",
+    "redirects": [
+      { "source": "/", "destination": "https://anabadde.com/", "type": 302 }
+    ],
+    "rewrites": [
+      {
+        "source": "/p",
+        "function": { "functionId": "shareProvider", "region": "us-central1" }
+      }
+    ]
+  }
+}
