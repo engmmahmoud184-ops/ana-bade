@@ -82,10 +82,10 @@ async function createShareCard(name, imageUrl) {
     <path d="M0 0h1200v14H0z" fill="#126641"/>
     <path d="M480 14v616" stroke="#c7ddcd" stroke-width="2"/>
     <rect x="44" y="105" width="392" height="392" rx="42" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
-    <rect x="688" y="168" width="304" height="304" rx="35" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
+    <rect x="648" y="218" width="384" height="384" rx="38" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
   </svg>`);
   const titleLines = name.replace(/\s+\|\s+/, "\n").split("\n", 2);
-  const titleOptions = { size:43, color:"#12372b", maxWidth:632, maxHeight:57, bold:true, singleLine:true };
+  const titleOptions = { size:61, color:"#12372b", maxWidth:648, maxHeight:titleLines.length === 1 ? 78 : 51, bold:true, singleLine:true };
   const [logo, business, title, arabic, english, siteLabel] = await Promise.all([
     sharp(brandImage).resize(358,358,{ fit:"contain", background:"#fff" }).png().toBuffer(),
     (async () => {
@@ -93,28 +93,28 @@ async function createShareCard(name, imageUrl) {
       if (!image) return null;
       try {
         return await sharp(image, { limitInputPixels:16000000 }).rotate()
-          .resize(276, 276, { fit:"contain", background:"#ffffff" }).png().toBuffer();
+          .resize(350, 350, { fit:"contain", background:"#ffffff" }).png().toBuffer();
       } catch {
         return null;
       }
     })(),
     Promise.all(titleLines.map(line => textLayer(line, titleOptions))),
-    textLayer("صفحة البزنس على دليل أنا بدي", { size:32, color:"#126641", maxWidth:630, maxHeight:55, bold:true, singleLine:true }),
-    textLayer("Business profile on the Ana Bade Directory", { size:23, color:"#415b4d", maxWidth:630, maxHeight:35, singleLine:true }),
-    textLayer("anabadde.com", { size:24, color:"#126641", maxWidth:380, maxHeight:40, bold:true, singleLine:true })
+    textLayer("على دليل أنا بدي", { size:27, color:"#126641", maxWidth:630, maxHeight:42, bold:true, singleLine:true }),
+    textLayer("On the Ana Bade Directory", { size:22, color:"#415b4d", maxWidth:630, maxHeight:32, singleLine:true }),
+    textLayer("ANABADDE.COM", { size:37, color:"#126641", maxWidth:402, maxHeight:54, bold:true, singleLine:true })
   ]);
   const businessLayer = business
-    ? { input:business, left:702, top:182 }
-    : center(await textLayer([...name.trim()][0] || "أ", { size:140, color:"#126641", maxWidth:260, maxHeight:235, bold:true }), 840, 320);
+    ? { input:business, left:665, top:235 }
+    : center(await textLayer([...name.trim()][0] || "أ", { size:150, color:"#126641", maxWidth:260, maxHeight:250, bold:true }), 840, 410);
   return sharp(background).composite([
     { input:logo, left:61, top:122 }, businessLayer,
-    ...title.map((line, index) => center(line, 840, title.length === 1 ? 542 : 519 + index * 62)),
-    center(arabic, 840, 71), center(english, 840, 126), center(siteLabel, 240, 553)
+    ...title.map((line, index) => center(line, 840, title.length === 1 ? 78 : 54 + index * 56)),
+    center(arabic, 840, 151), center(english, 840, 190), center(siteLabel, 240, 553)
   ]).jpeg({ quality:87, mozjpeg:true }).toBuffer();
 }
 
 function sharePage(profileUrl, shareUrl, imageUrl, name) {
-  const title = escapeMarkup(`${name} | من دليل أنا بدي | Ana Bade Directory`);
+  const title = escapeMarkup(name);
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${title}</title>
@@ -122,7 +122,7 @@ function sharePage(profileUrl, shareUrl, imageUrl, name) {
   <meta property="og:site_name" content="أنا بدي | Ana Bade">
   <meta property="og:url" content="${escapeMarkup(shareUrl)}">
   <meta property="og:title" content="${title}">
-  <meta property="og:description" content="صفحة البزنس على دليل أنا بدي | Business profile on the Ana Bade Directory">
+  <meta property="og:description" content="على دليل أنا بدي | On the Ana Bade Directory">
   <meta property="og:image" content="${escapeMarkup(imageUrl)}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -158,7 +158,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     profileUrl.searchParams.set("id", id);
     const shareUrl = new URL(shareEndpoint);
     shareUrl.searchParams.set("id", id);
-    if (request.query.v === "2") shareUrl.searchParams.set("v", "2");
+    if (["2", "3"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", "public, max-age=300");

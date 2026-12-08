@@ -208,9 +208,9 @@ if (!providerId) {
     profileUrl.searchParams.set("id", providerId);
     const previewUrl = new URL("https://us-central1-anabade.cloudfunctions.net/shareProvider");
     previewUrl.searchParams.set("id", providerId);
-    previewUrl.searchParams.set("v", "2");
+    previewUrl.searchParams.set("v", "3");
     const shareUrl = provider.isActive === true && !isAdminPreview ? previewUrl.href : profileUrl.href;
-    const shareText = `${providerName}\nصفحة البزنس على دليل أنا بدي\nBusiness profile on the Ana Bade Directory`;
+    const shareText = `${providerName}\nعلى دليل أنا بدي\nOn the Ana Bade Directory`;
     const metaDescription = document.querySelector('meta[name="description"]');
     metaDescription.content = `${shareText}. تواصل مباشرةً واطّلع على معلومات الخدمة.`;
     let canonical = document.querySelector('link[rel="canonical"]');
