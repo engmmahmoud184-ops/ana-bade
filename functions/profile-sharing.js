@@ -76,41 +76,67 @@ function createProfileThumbnail(source) {
     .webp({ quality:87 }).toBuffer();
 }
 
-async function createShareCard(name, imageUrl) {
+function classificationLine(specialty, town, language) {
+  const key = language === "ar" ? "nameAr" : "nameEn";
+  return [specialty?.[key], town?.[key]].filter(value => typeof value === "string" && value.trim())
+    .map(value => value.trim().slice(0, 100)).join(" · ");
+}
+
+async function getPublicClassification(db, collection, id) {
+  if (typeof id !== "string" || !id || id.includes("/")) return null;
+  try {
+    const snapshot = await db.collection(collection).doc(id).get();
+    const data = snapshot.data();
+    return data?.isActive === true ? data : null;
+  } catch (error) {
+    console.error("Classification unavailable for sharing.", error.code || error.name);
+    return null;
+  }
+}
+
+async function createShareCard(name, imageUrl, { town, specialty } = {}) {
   const background = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
     <rect width="1200" height="630" fill="#f5faf6"/>
-    <rect width="480" height="630" fill="#e5f2e8"/>
-    <path d="M0 0h1200v14H0z" fill="#126641"/>
-    <path d="M480 14v616" stroke="#c7ddcd" stroke-width="2"/>
-    <rect x="44" y="105" width="392" height="392" rx="42" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
-    <rect x="648" y="218" width="384" height="384" rx="38" fill="#fff" stroke="#c7ddcd" stroke-width="2"/>
+    <rect x="678" width="522" height="630" fill="#e0efe4"/>
+    <path d="M0 0h1200v12H0z" fill="#13754b"/>
+    <rect x="718" y="93" width="442" height="442" rx="38" fill="#fff" stroke="#c4dacb" stroke-width="2"/>
+    <path d="M70 451h538" stroke="#c4dacb" stroke-width="2"/>
+    <rect x="79" y="485" width="103" height="103" rx="18" fill="#fff"/>
   </svg>`);
-  const titleLines = name.replace(/\s+\|\s+/, "\n").split("\n", 2);
-  const titleOptions = { size:61, color:"#12372b", maxWidth:648, maxHeight:titleLines.length === 1 ? 78 : 51, bold:true, singleLine:true };
-  const [logo, business, title, arabic, english, siteLabel] = await Promise.all([
-    sharp(brandImage).resize(358,358,{ fit:"contain", background:"#fff" }).png().toBuffer(),
+  const titleLines = name.replace(/\s+\|\s+/, "\n").split("\n").map(line => line.trim()).filter(Boolean);
+  const titleOptions = { size:61, color:"#0e392a", maxWidth:598, maxHeight:titleLines.length > 1 ? 55 : 79, bold:true, singleLine:true };
+  const ar = classificationLine(specialty, town, "ar");
+  const en = classificationLine(specialty, town, "en");
+  const [logo, business, title, footerArabic, footerEnglish, siteLabel] = await Promise.all([
+    sharp(brandImage).resize(92,92,{ fit:"contain", background:"#fff" }).png().toBuffer(),
     (async () => {
       const image = await readBusinessImage(imageUrl);
       if (!image) return null;
       try {
         return await sharp(image, { limitInputPixels:16000000 }).rotate()
-          .resize(350, 350, { fit:"contain", background:"#ffffff" }).png().toBuffer();
+          .resize(406,406,{ fit:"contain", background:"#fff" }).png().toBuffer();
       } catch {
         return null;
       }
     })(),
-    Promise.all(titleLines.map(line => textLayer(line, titleOptions))),
-    textLayer("على دليل أنا بدي", { size:27, color:"#126641", maxWidth:630, maxHeight:42, bold:true, singleLine:true }),
-    textLayer("On the ANA BADDE Directory", { size:22, color:"#415b4d", maxWidth:630, maxHeight:32, singleLine:true }),
-    textLayer("ANABADDE.COM", { size:37, color:"#126641", maxWidth:402, maxHeight:54, bold:true, singleLine:true })
+    Promise.all(titleLines.slice(0,2).map(line => textLayer(line, titleOptions))),
+    textLayer("على دليل أنا بدي", { size:27, color:"#123e2e", maxWidth:350, maxHeight:39, bold:true, singleLine:true }),
+    textLayer("On the ANA BADDE Directory", { size:19, color:"#3c5a4e", maxWidth:350, maxHeight:27, singleLine:true }),
+    textLayer("anabadde.com", { size:17, color:"#13754b", maxWidth:350, maxHeight:23, bold:true, singleLine:true })
   ]);
   const businessLayer = business
-    ? { input:business, left:665, top:235 }
-    : center(await textLayer([...name.trim()][0] || "أ", { size:150, color:"#126641", maxWidth:260, maxHeight:250, bold:true }), 840, 410);
+    ? { input:business, left:736, top:111 }
+    : center(await textLayer([...name.trim()][0] || "أ", { size:165, color:"#126641", maxWidth:335, maxHeight:260, bold:true }), 939, 314);
+  const labels = await Promise.all([
+    ar && textLayer(ar, { size:37, color:"#13754b", maxWidth:598, maxHeight:58, bold:true, singleLine:true }).then(line => center(line, 339, en ? 294 : 321)),
+    en && textLayer(en, { size:29, color:"#3c5a4e", maxWidth:598, maxHeight:44, singleLine:true }).then(line => center(line, 339, ar ? 354 : 321))
+  ]);
+  const titleY = ar || en ? 200 : 260;
   return sharp(background).composite([
-    { input:logo, left:61, top:122 }, businessLayer,
-    ...title.map((line, index) => center(line, 840, title.length === 1 ? 78 : 54 + index * 56)),
-    center(arabic, 840, 151), center(english, 840, 190), center(siteLabel, 240, 553)
+    businessLayer, { input:logo, left:85, top:491 },
+    ...title.map((line, index) => center(line, 339, title.length === 1 ? titleY : titleY - 49 + index * 64)),
+    ...labels.filter(Boolean),
+    center(footerArabic, 364, 510), center(footerEnglish, 364, 546), center(siteLabel, 364, 574)
   ]).jpeg({ quality:87, mozjpeg:true }).toBuffer();
 }
 
@@ -148,7 +174,8 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     return;
   }
   try {
-    const snapshot = await getFirestore().collection("providers").doc(id).get();
+    const db = getFirestore();
+    const snapshot = await db.collection("providers").doc(id).get();
     const provider = snapshot.data();
     if (provider?.isActive !== true) {
       response.status(404).send("Profile unavailable.");
@@ -161,7 +188,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const shareHost = [forwardedHost, request.hostname].find(host => shareHosts.has(host));
     const shareUrl = new URL(shareHost ? `https://${shareHost}/p` : shareEndpoint);
     shareUrl.searchParams.set("id", id);
-    if (["2", "3", "4"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
+    if (["2", "3", "4", "5"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", "public, max-age=300");
@@ -174,7 +201,11 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
       const image = await createProfileThumbnail(source);
       response.set("Cache-Control", "public, max-age=300").type("webp").send(image);
     } else if (request.query.image === "1") {
-      response.type("jpeg").send(await createShareCard(name, provider.imageUrl));
+      const [town, specialty] = await Promise.all([
+        getPublicClassification(db, "towns", provider.townId),
+        getPublicClassification(db, "specialties", Array.isArray(provider.specialtyIds) ? provider.specialtyIds[0] : null)
+      ]);
+      response.type("jpeg").send(await createShareCard(name, provider.imageUrl, { town, specialty }));
     } else {
       response.type("html").send(sharePage(profileUrl.href, shareUrl.href, imageUrl.href, name));
     }

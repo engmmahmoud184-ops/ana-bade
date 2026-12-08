@@ -158,6 +158,12 @@ async function copyProfileUrl(url, status) {
   }
 }
 
+function profileShareText(name, town) {
+  const ar = optionalText(town?.nameAr);
+  const en = optionalText(town?.nameEn);
+  return `تعرف على ${name}${ar ? ` ب${ar}` : ""} وتواصل معه مباشرةً عبر دليل أنا بدي.\nDiscover ${name}${en ? ` in ${en}` : ""} and get in touch directly through ANA BADDE.`;
+}
+
 if (!providerId) {
   profilePage.classList.remove("profile-pending");
   showNotice(loading, "لم يتم تحديد مقدّم الخدمة.", "ارجع إلى النتائج واختر مقدّم الخدمة.", true);
@@ -208,16 +214,20 @@ if (!providerId) {
     profileUrl.searchParams.set("id", providerId);
     const previewUrl = new URL("https://share.anabadde.com/p");
     previewUrl.searchParams.set("id", providerId);
-    previewUrl.searchParams.set("v", "4");
+    previewUrl.searchParams.set("v", "5");
     const shareUrl = provider.isActive === true && !isAdminPreview ? previewUrl.href : profileUrl.href;
-    const shareText = `${providerName}\nعلى دليل أنا بدي\nOn the ANA BADDE Directory`;
+    let shareText = profileShareText(providerName);
     const metaDescription = document.querySelector('meta[name="description"]');
-    metaDescription.content = `${shareText}. تواصل مباشرةً واطّلع على معلومات الخدمة.`;
+    metaDescription.content = shareText.split("\n")[0];
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.append(canonical); }
     canonical.href = profileUrl.href;
     const shareStatus = document.querySelector("#share-status");
-    document.querySelector("#share-whatsapp").href = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+    const whatsappShare = document.querySelector("#share-whatsapp");
+    const updateWhatsAppShare = () => {
+      whatsappShare.href = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n\nافتح البروفايل\n${shareUrl}`)}`;
+    };
+    updateWhatsAppShare();
     document.querySelector("#copy-profile-link").addEventListener("click", () => copyProfileUrl(shareUrl, shareStatus));
     document.querySelector("#share-profile").addEventListener("click", async () => {
       if (!navigator.share) return copyProfileUrl(shareUrl, shareStatus);
@@ -266,6 +276,8 @@ if (!providerId) {
     loading.hidden = true;
     profile.hidden = false;
     const [town, specialties] = await classifications;
+    shareText = profileShareText(providerName, town);
+    updateWhatsAppShare();
     const selectedSpecialty = specialties.find(item => item?.id === specialtyId) || specialties.find(Boolean);
     const specialtyLabel = localizedName(selectedSpecialty) || defaultSpecialty;
     document.querySelector("#profile-specialty").textContent = specialtyLabel;
