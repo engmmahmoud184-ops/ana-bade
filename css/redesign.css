@@ -3,7 +3,7 @@ html{scroll-behavior:smooth;background:var(--paper)}
 body{background:radial-gradient(circle at 10% 0,#e7f4ea 0,transparent 28rem),var(--paper);font-family:var(--font-ui)}
 .site-shell{width:min(100% - 2rem,78rem)}
 .site-header{position:sticky;z-index:20;top:.75rem;min-height:6.6rem;margin-top:.75rem;padding:.55rem 1rem;background:rgba(255,255,255,.94);border:1px solid rgba(8,122,63,.14);border-radius:1.1rem;box-shadow:0 .7rem 2rem rgba(3,75,51,.08);backdrop-filter:blur(12px)}
-.brand{gap:0}.brand-mark{width:9rem;height:4.4rem;background-image:url("../assets/anabadelogo-ui.webp");background-size:contain;background-position:center;background-repeat:no-repeat;border:0;border-radius:.7rem;box-shadow:none}.brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.brand{gap:0}.brand-mark{width:9rem;height:4.4rem;background-image:url("../assets/ana-badde-logo.webp");background-size:contain;background-position:center;background-repeat:no-repeat;border:0;border-radius:.7rem;box-shadow:none}.brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .header-actions{gap:.7rem}.header-note{padding:.45rem .75rem;background:var(--soft);border-radius:999px}.header-cta,.hero-primary{box-shadow:0 .45rem 1rem rgba(8,122,63,.2)}
 .back-link{display:inline-flex;align-items:center;min-height:2.7rem;padding:.45rem .8rem;background:var(--soft);border-radius:.7rem}
 .campaign-hero{margin:1.25rem 0 1.5rem;overflow:hidden;background:white;border:1px solid var(--line);border-radius:1.5rem;box-shadow:0 1.3rem 3.5rem rgba(3,75,51,.11)}
@@ -61,7 +61,7 @@ body,.language-en{font-family:var(--font-ui)}.language-toggle{font-weight:700}
 @media(max-width:48rem){.freelancer-spotlight{display:flex;flex-direction:column}.freelancer-spotlight-media{flex:0 0 15rem;height:15rem;order:-1}.freelancer-spotlight-copy{flex:0 1 auto}}
 @media(max-width:34rem){.freelancer-spotlight-media{flex-basis:12rem;height:12rem}.freelancer-spotlight{border-radius:1rem}.freelancer-cta{right:50%;bottom:.6rem;width:calc(100% - 1.2rem);max-width:20rem}}
 
-/* Ana Bade visual system v8: consistent color, controls and interaction. */
+/* ANA BADDE visual system v8: consistent color, controls and interaction. */
 :root{
   --ink:#0b2f26;--muted:#60756c;
   --brand:#144d36;--brand-hover:#103e2b;--brand-active:#0b3323;--brand-dark:#103b2a;
@@ -313,7 +313,7 @@ footer{color:var(--muted)}
 /* v9.2 unified public footer. */
 .site-footer{display:block;min-height:0;margin-top:clamp(3rem,7vw,6rem);padding:0;color:#dce9e2;background:linear-gradient(145deg,#073b2b,#03291f);border:1px solid rgba(255,255,255,.08);border-radius:1.5rem 1.5rem 0 0;box-shadow:0 -1rem 3rem rgba(3,47,35,.08);overflow:hidden;font-size:.82rem}
 .site-footer .footer-main{display:grid;grid-template-columns:minmax(13rem,1.1fr) minmax(18rem,1.35fr) minmax(12rem,.7fr);gap:clamp(1.5rem,4vw,3.5rem);align-items:start;padding:clamp(1.6rem,4vw,3rem)}
-.footer-brand{max-width:21rem}.footer-logo{display:inline-flex;align-items:center;gap:.7rem;color:#fff;text-decoration:none}.footer-logo-mark{width:3.6rem;height:3.6rem;background:#fff url("../assets/anabadelogo-ui.webp") center/contain no-repeat;border:1px solid rgba(255,255,255,.18);border-radius:.85rem}.footer-logo strong{font-size:1.25rem}.footer-brand p{margin:.8rem 0 0;color:#b7cec3;line-height:1.8}
+.footer-brand{max-width:21rem}.footer-logo{display:inline-flex;align-items:center;gap:.7rem;color:#fff;text-decoration:none}.footer-logo-mark{width:3.6rem;height:3.6rem;background:#fff url("../assets/ana-badde-logo.webp") center/contain no-repeat;border:1px solid rgba(255,255,255,.18);border-radius:.85rem}.footer-logo strong{font-size:1.25rem}.footer-brand p{margin:.8rem 0 0;color:#b7cec3;line-height:1.8}
 .footer-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}.footer-links section{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}.footer-links h2{margin:0 0 .25rem;color:#fff;font-size:.78rem}.footer-links a{color:#bdd2c8;text-decoration:none}.footer-links a:hover{color:#c9f29d}
 .footer-cta{display:flex;min-height:4.5rem;align-items:center;justify-content:space-between;gap:.75rem;padding:.9rem 1rem;color:#073b2b;background:#c9f29d;border-radius:1rem;font-weight:800;text-decoration:none;box-shadow:0 .7rem 1.6rem rgba(0,0,0,.12);transition:transform .16s ease,background .16s ease}.footer-cta:hover{color:#073b2b;background:#d8f6b6;transform:translateY(-2px)}.footer-cta b{display:grid;flex:0 0 2rem;width:2rem;height:2rem;place-items:center;background:rgba(7,59,43,.1);border-radius:50%;font-size:1.1rem}
 .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem clamp(1.6rem,4vw,3rem);color:#91afa1;background:rgba(0,0,0,.13);border-top:1px solid rgba(255,255,255,.08);font-size:.72rem}.footer-bottom nav{display:flex;flex-wrap:wrap;gap:.9rem}.footer-bottom a{color:#b7cec3;text-decoration:none}.footer-bottom a:hover{color:#fff}
@@ -354,11 +354,11 @@ footer{color:var(--muted)}
 @media(max-width:42rem){:is(.home-page,.public-inner-page) .site-shell{padding-top:5.35rem}:is(.home-page,.public-inner-page) .site-header{top:0;width:100%;min-height:4.65rem;padding:.45rem .55rem;border-radius:0}}
 
 .site-header .brand-mark {
-  background: #fff url("../assets/anabadelogo-ui.webp") center / contain no-repeat;
+  background: #fff url("../assets/ana-badde-logo.webp") center / contain no-repeat;
 }
 .footer-logo-mark {
   width: 7rem;
-  background-image: url("../assets/anabadelogo-ui.webp");
+  background-image: url("../assets/ana-badde-logo.webp");
 }
 .home-page .smart-search-submit,
 .site-header .header-actions .header-cta {

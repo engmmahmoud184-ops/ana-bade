@@ -101,7 +101,7 @@ async function createShareCard(name, imageUrl) {
     })(),
     Promise.all(titleLines.map(line => textLayer(line, titleOptions))),
     textLayer("على دليل أنا بدي", { size:27, color:"#126641", maxWidth:630, maxHeight:42, bold:true, singleLine:true }),
-    textLayer("On the Ana Bade Directory", { size:22, color:"#415b4d", maxWidth:630, maxHeight:32, singleLine:true }),
+    textLayer("On the ANA BADDE Directory", { size:22, color:"#415b4d", maxWidth:630, maxHeight:32, singleLine:true }),
     textLayer("ANABADDE.COM", { size:37, color:"#126641", maxWidth:402, maxHeight:54, bold:true, singleLine:true })
   ]);
   const businessLayer = business
@@ -120,10 +120,10 @@ function sharePage(profileUrl, shareUrl, imageUrl, name) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${title}</title>
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="أنا بدي | Ana Bade">
+  <meta property="og:site_name" content="أنا بدي | ANA BADDE">
   <meta property="og:url" content="${escapeMarkup(shareUrl)}">
   <meta property="og:title" content="${title}">
-  <meta property="og:description" content="على دليل أنا بدي | On the Ana Bade Directory">
+  <meta property="og:description" content="على دليل أنا بدي | On the ANA BADDE Directory">
   <meta property="og:image" content="${escapeMarkup(imageUrl)}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -161,7 +161,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const shareHost = [forwardedHost, request.hostname].find(host => shareHosts.has(host));
     const shareUrl = new URL(shareHost ? `https://${shareHost}/p` : shareEndpoint);
     shareUrl.searchParams.set("id", id);
-    if (["2", "3"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
+    if (["2", "3", "4"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", "public, max-age=300");
