@@ -206,7 +206,7 @@ if (!providerId) {
     }
     const profileUrl = new URL("provider.html", location.href);
     profileUrl.searchParams.set("id", providerId);
-    const previewUrl = new URL("https://us-central1-anabade.cloudfunctions.net/shareProvider");
+    const previewUrl = new URL("https://share.anabadde.com/p");
     previewUrl.searchParams.set("id", providerId);
     previewUrl.searchParams.set("v", "4");
     const shareUrl = provider.isActive === true && !isAdminPreview ? previewUrl.href : profileUrl.href;
