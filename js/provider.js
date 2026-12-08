@@ -170,13 +170,15 @@ if (!providerId) {
     }
     const profileUrl = new URL("provider.html", location.href);
     profileUrl.searchParams.set("id", providerId);
-    const shareUrl = profileUrl.href;
-    const shareText = `${providerName} — ${specialtyLabel} على دليل أنا بدي`;
+    const previewUrl = new URL("https://us-central1-anabade.cloudfunctions.net/shareProvider");
+    previewUrl.searchParams.set("id", providerId);
+    const shareUrl = provider.isActive === true && params.get("preview") !== "admin" ? previewUrl.href : profileUrl.href;
+    const shareText = `${providerName}\nمن دليل أنا بدي · From the Ana Bade Directory`;
     const metaDescription = document.querySelector('meta[name="description"]');
     metaDescription.content = `${shareText}. تواصل مباشرةً واطّلع على معلومات الخدمة.`;
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.append(canonical); }
-    canonical.href = shareUrl;
+    canonical.href = profileUrl.href;
     const shareStatus = document.querySelector("#share-status");
     document.querySelector("#share-whatsapp").href = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
     document.querySelector("#copy-profile-link").addEventListener("click", () => copyProfileUrl(shareUrl, shareStatus));
@@ -190,7 +192,7 @@ if (!providerId) {
       }
     });
     document.querySelector("#profile-verified").hidden = !provider.isVerified;
-    document.querySelector("#report-profile-link").href = `contact.html?provider=${encodeURIComponent(providerId)}&pageUrl=${encodeURIComponent(shareUrl)}`;
+    document.querySelector("#report-profile-link").href = `contact.html?provider=${encodeURIComponent(providerId)}&pageUrl=${encodeURIComponent(profileUrl.href)}`;
     if (address) {
       document.querySelector("#profile-address-block").hidden = false;
       document.querySelector("#profile-address").textContent = address;

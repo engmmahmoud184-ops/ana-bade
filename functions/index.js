@@ -4,6 +4,7 @@ const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 initializeApp();
+exports.shareProvider = require("./profile-sharing").shareProvider;
 
 exports.setReferralPassword = onCall(async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
