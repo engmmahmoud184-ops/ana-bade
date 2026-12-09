@@ -6,6 +6,13 @@ const { HttpsError, onCall } = require("firebase-functions/v2/https");
 initializeApp();
 exports.shareProvider = require("./profile-sharing").shareProvider;
 
+exports.checkRegistrationDiscount = onCall({ maxInstances:5 }, async request => {
+  const code = typeof request.data?.code === "string" ? request.data.code.trim().toUpperCase() : "";
+  if (!code || code.length > 40) return { eligible:false };
+  const matches = await getFirestore().collection("referralAccounts").where("referralCode", "==", code).get();
+  return { eligible:matches.docs.some(snapshot => snapshot.data().isActive === true) };
+});
+
 exports.setReferralPassword = onCall(async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const db = getFirestore();

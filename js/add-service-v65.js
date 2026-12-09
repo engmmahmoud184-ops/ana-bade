@@ -2,7 +2,9 @@ import { getActiveRegions } from "./services/regions-service.js";
 import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
-import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.7";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
+import { app } from "./firebase.js";
+import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.8";
 import { createPaymentIdentity } from "./payment-reference.js?v=10.0.8";
 import { prepareBusinessImage } from "./prepare-business-image.js";
 
@@ -203,6 +205,21 @@ form.addEventListener("submit", async event => {
   }
   button.disabled = true;
   try {
+    const code = referralInput.value.trim().toUpperCase();
+    const en = document.documentElement.lang === "en";
+    let hasDiscount = false;
+    if (code) {
+      status.textContent = en ? "Checking your discount code…" : "جارٍ التحقّق من رمز الخصم…";
+      const checkDiscount = httpsCallable(getFunctions(app), "checkRegistrationDiscount");
+      const { data: result } = await checkDiscount({ code });
+      if (result?.eligible !== true) {
+        status.textContent = en ? "This discount code is invalid or inactive. Check it or leave the field blank." : "رمز الخصم غير صالح أو غير مفعّل. تأكّد منه أو اترك الحقل فارغًا.";
+        button.disabled = false;
+        referralInput.focus();
+        return;
+      }
+      hasDiscount = true;
+    }
     const identity = createPaymentIdentity({providerName:document.querySelector("#name").value,regionLabel:region.options[region.selectedIndex]?.text,townLabel:town.options[town.selectedIndex]?.text,specialtyLabel:specialty.options[specialty.selectedIndex]?.text});
     const data = {
       name:document.querySelector("#name").value, regionId:region.value, townId:town.value,
@@ -212,7 +229,7 @@ form.addEventListener("submit", async event => {
       websiteUrl, email:document.querySelector("#business-email").value,
       facebookUrl:document.querySelector("#facebook-url").value, instagramUrl:document.querySelector("#instagram-url").value,
       youtubeUrl:document.querySelector("#youtube-url").value, tiktokUrl:document.querySelector("#tiktok-url").value,
-      referralCode:document.querySelector("#referral-code").value, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
+      referralCode:code, hasDiscount, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
       description:document.querySelector("#description").value, providedItems:[...providedItems]
     };
     let image = null;
@@ -223,6 +240,11 @@ form.addEventListener("submit", async event => {
       image = prepared.image;
     }
     await submitProviderRequest(data, image, showSubmissionProgress);
+    if (hasDiscount) {
+      document.querySelector("#success-registration-fee").textContent = en
+        ? "USD 5 discount · Amount due: USD 10 for two years."
+        : "خصم 5 دولارات · المبلغ المطلوب 10 دولارات لمدة سنتين.";
+    }
     document.querySelector("#success-reference").textContent = identity.paymentReference;
     document.querySelector(".management-heading").classList.add("hidden");
     form.classList.add("hidden");

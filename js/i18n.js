@@ -1,5 +1,7 @@
 (() => {
   const translations = {
+    "رمز الخصم":"Discount code",
+    "أدخل رمزًا صالحًا لتحصل على خصم 5 دولارات على رسوم التسجيل.":"Enter a valid code for USD 5 off your registration fee.",
     "مرّات التواصل":"Contact actions",
     "(أنا بدي)":"(ANABADDE)",
     "(بـ)":"(IN)",
