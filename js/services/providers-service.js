@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { db } from "../firebase.js";
+import { isProviderVisible } from "../listing-term.js";
 
 let allActiveProvidersPromise;
 
@@ -8,6 +9,7 @@ export async function getActiveProviders({ townIds, categoryId, specialtyId }) {
   const snapshots = await Promise.all(uniqueTownIds.map(townId => getDocs(query(collection(db, "providers"), where("townId", "==", townId), where("isActive", "==", true)))));
   const providers = snapshots.flatMap(snapshot => snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
   return [...new Map(providers.map(provider => [provider.id, provider])).values()]
+    .filter(provider => isProviderVisible(provider))
     .filter(provider => !categoryId || provider.categoryId === categoryId)
     .filter(provider => !specialtyId || (provider.specialtyIds || []).includes(specialtyId))
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar", { sensitivity: "base" }));
@@ -22,7 +24,7 @@ export async function getAllActiveProviders() {
         throw error;
       });
   }
-  return allActiveProvidersPromise;
+  return (await allActiveProvidersPromise).filter(provider => isProviderVisible(provider));
 }
 
 export function townIdVariants(town) {

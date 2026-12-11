@@ -2,7 +2,7 @@ import { getAllActiveTowns, getTownById } from "./services/towns-service.js";
 import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
-import { getActiveProviders, getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
+import { getActiveProviders, getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=10.1.0";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { normalizeSearch, showNotice } from "./ui.js";
 

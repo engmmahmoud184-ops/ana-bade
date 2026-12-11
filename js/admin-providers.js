@@ -2,7 +2,8 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
-import { getAllCategoriesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllSpecialtiesAdmin, getAllTownsAdmin, updateProviderAdmin } from "./services/admin-data-service.js?v=10.0.10";
+import { getAllCategoriesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllSpecialtiesAdmin, getAllTownsAdmin, renewProviderListingAdmin, updateProviderAdmin } from "./services/admin-data-service.js?v=10.1.2";
+import { isListingExpired, isProviderVisible, listingExpiryMs, renewedListingExpiry } from "./listing-term.js";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -71,8 +72,9 @@ function actionButton(label, className, handler) {
 
 function updateSummary() {
   $("#total-count").textContent = providers.length.toLocaleString("en-US");
-  $("#active-count").textContent = providers.filter(item => item.isActive).length.toLocaleString("en-US");
+  $("#active-count").textContent = providers.filter(item => isProviderVisible(item)).length.toLocaleString("en-US");
   $("#inactive-count").textContent = providers.filter(item => !item.isActive).length.toLocaleString("en-US");
+  $("#expired-count").textContent = providers.filter(item => isListingExpired(item)).length.toLocaleString("en-US");
   const received = providers.reduce((total, item) => total + (Number(item.amountReceivedUsd) || 0), 0);
   $("#received-total").textContent = received.toLocaleString("en-US", { minimumFractionDigits:2, maximumFractionDigits:2 });
 }
@@ -84,8 +86,10 @@ function filteredProviders() {
   const categoryId = $("#category-filter").value;
   return providers.filter(item => {
     if (!matchesSearch(item, term)) return false;
-    if (status === "active" && !item.isActive) return false;
+    if (status === "active" && !isProviderVisible(item)) return false;
     if (status === "inactive" && item.isActive) return false;
+    if (status === "expired" && !isListingExpired(item)) return false;
+    if (status === "no-expiry" && listingExpiryMs(item) !== null) return false;
     if (status === "verified" && !item.isVerified) return false;
     if (regionId !== "all" && item.regionId !== regionId) return false;
     if (categoryId !== "all" && item.categoryId !== categoryId) return false;
@@ -109,7 +113,10 @@ function renderProviders() {
     if (item.imageUrl) { avatar.style.backgroundImage = `url(${JSON.stringify(item.imageUrl)})`; avatar.textContent = ""; }
     const title = make("div", "registered-title");
     const badges = make("div", "item-badges");
-    badges.append(make("span", item.isActive ? "active-pill" : "inactive-pill", item.isActive ? "فعّال" : "معطّل"));
+    if (isListingExpired(item)) badges.append(make("span", "inactive-pill", "منتهي الاشتراك"));
+    if (!item.isActive) badges.append(make("span", "inactive-pill", "معطّل إداريًا"));
+    if (isProviderVisible(item)) badges.append(make("span", "active-pill", "فعّال"));
+    if (listingExpiryMs(item) === null) badges.append(make("span", "inactive-pill", "بلا تاريخ انتهاء"));
     if (item.isVerified) badges.append(make("span", "verified-badge", "موثّق"));
     title.append(make("h2", null, item.name || "مقدم خدمة"), make("p", null, `${townById.get(item.townId)?.nameAr || "بلدة غير محددة"} · ${categoryById.get(item.categoryId)?.nameAr || "فئة غير محددة"}`), badges);
     head.append(avatar, title);
@@ -119,7 +126,8 @@ function renderProviders() {
       metaRow("المنطقة", regionById.get(item.regionId)?.nameAr),
       metaRow("العنوان", item.address),
       metaRow("المبلغ المقبوض", `${(Number(item.amountReceivedUsd) || 0).toFixed(2)} USD`),
-      metaRow("انتهاء الاشتراك", formatDate(item.listingExpiresAt))
+      metaRow("انتهاء الاشتراك", formatDate(item.listingExpiresAt)),
+      metaRow("آخر تجديد", formatDate(item.listingRenewedAt))
     );
     const actions = make("div", "registered-actions");
     const profileLink = make("a", null, "عرض البروفايل");
@@ -129,12 +137,29 @@ function renderProviders() {
     actions.append(
       profileLink,
       actionButton("تعديل", "plain-button", () => editProvider(item)),
+      actionButton("تجديد لسنتين", "secondary-button", event => renewProvider(item, event.currentTarget)),
       actionButton(item.isVerified ? "إلغاء التوثيق" : "توثيق", "plain-button", () => toggleProvider(item, "isVerified")),
       actionButton(item.isActive ? "تعطيل" : "تفعيل", `${item.isActive ? "danger-button" : "secondary-button"} wide-action`, () => toggleProvider(item, "isActive"))
     );
     card.append(head, meta, actions);
     grid.append(card);
   });
+}
+
+async function renewProvider(item, button) {
+  const expiry = renewedListingExpiry(item);
+  if (!confirm(`هل أكّدت الدفع وتريد تجديد اشتراك «${item.name}» حتى ${formatDate(expiry)}؟`)) return;
+  button.disabled = true;
+  try {
+    item.listingExpiresAt = await renewProviderListingAdmin(item.id, listingExpiryMs(item));
+    item.listingRenewedAt = new Date();
+    updateSummary();
+    renderProviders();
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "تعذّر تجديد الاشتراك.");
+    button.disabled = false;
+  }
 }
 
 async function toggleProvider(item, key) {

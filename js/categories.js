@@ -1,6 +1,6 @@
 import { getTownById } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
-import { getActiveProviders, townIdVariants } from "./services/providers-service.js";
+import { getActiveProviders, townIdVariants } from "./services/providers-service.js?v=10.1.0";
 import { showNotice } from "./ui.js";
 
 const params = new URLSearchParams(location.search);

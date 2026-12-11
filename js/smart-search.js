@@ -2,7 +2,7 @@ import { getActiveRegions } from "./services/regions-service.js";
 import { getAllActiveTowns } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getAllActiveSpecialties } from "./services/specialties-service.js";
-import { getAllActiveProviders } from "./services/providers-service.js?v=9.9.0";
+import { getAllActiveProviders } from "./services/providers-service.js?v=10.1.0";
 import { normalizeSearch } from "./ui.js";
 
 const form = document.querySelector("#smart-search-form");

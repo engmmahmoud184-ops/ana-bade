@@ -1,4 +1,5 @@
-import { getProviderById } from "./services/providers-service.js";
+import { getProviderById } from "./services/providers-service.js?v=10.1.0";
+import { isProviderVisible } from "./listing-term.js";
 import { getTownById } from "./services/towns-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
 import { phoneHref, whatsappHref } from "./contact-links.js";
@@ -170,7 +171,7 @@ if (!providerId) {
 } else {
   try {
     const provider = await getProviderById(providerId);
-    if (!provider || (!provider.isActive && !isAdminPreview)) {
+    if (!provider || (!isProviderVisible(provider) && !isAdminPreview)) {
       throw new Error("profile-unpublished");
     }
     const resolvedTownId = provider.townId || townId;
@@ -215,7 +216,7 @@ if (!providerId) {
     const previewUrl = new URL("https://share.anabadde.com/p");
     previewUrl.searchParams.set("id", providerId);
     previewUrl.searchParams.set("v", "5");
-    const shareUrl = provider.isActive === true && !isAdminPreview ? previewUrl.href : profileUrl.href;
+    const shareUrl = isProviderVisible(provider) && !isAdminPreview ? previewUrl.href : profileUrl.href;
     let shareText = profileShareText(providerName);
     const metaDescription = document.querySelector('meta[name="description"]');
     metaDescription.content = shareText.split("\n")[0];

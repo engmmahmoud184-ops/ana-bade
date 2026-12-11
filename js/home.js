@@ -2,7 +2,7 @@ import { db } from "./firebase.js";
 import { doc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { getAllActiveTowns } from "./services/towns-service.js";
 import { getAllActiveSpecialties } from "./services/specialties-service.js";
-import { getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
+import { getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=10.1.0";
 
 const providersStat = document.querySelector("#providers-stat");
 const visitsStat = document.querySelector("#visits-stat");

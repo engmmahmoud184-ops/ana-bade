@@ -177,8 +177,12 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const db = getFirestore();
     const snapshot = await db.collection("providers").doc(id).get();
     const provider = snapshot.data();
-    if (provider?.isActive !== true) {
-      response.status(404).send("Profile unavailable.");
+    const expiryValue = provider?.listingExpiresAt;
+    const expiry = expiryValue == null ? NaN
+      : typeof expiryValue.toMillis === "function" ? expiryValue.toMillis() : new Date(expiryValue).getTime();
+    const remaining = Number.isFinite(expiry) ? expiry - Date.now() : Infinity;
+    if (provider?.isActive !== true || remaining <= 0) {
+      response.set("Cache-Control", "no-store").status(404).send("Profile unavailable.");
       return;
     }
     const name = (typeof provider.name === "string" ? provider.name.trim().slice(0, 180) : "") || "مقدّم خدمة";
@@ -191,7 +195,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     if (["2", "3", "4", "5"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
-    response.set("Cache-Control", "public, max-age=300");
+    response.set("Cache-Control", `public, max-age=${Math.min(300, Math.floor(remaining / 1000))}`);
     if (request.query.image === "profile") {
       const source = await readBusinessImage(provider.imageUrl);
       if (!source) {
@@ -199,7 +203,7 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
         return;
       }
       const image = await createProfileThumbnail(source);
-      response.set("Cache-Control", "public, max-age=300").type("webp").send(image);
+      response.type("webp").send(image);
     } else if (request.query.image === "1") {
       const [town, specialty] = await Promise.all([
         getPublicClassification(db, "towns", provider.townId),

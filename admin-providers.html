@@ -19,10 +19,10 @@
       <div id="access-card" class="access-card"><p>جارٍ التحقق من صلاحية الإدارة…</p></div>
       <div id="providers-dashboard" class="hidden">
         <div class="admin-toolbar"><div><strong id="admin-email"></strong><p>إدارة مقدمي الخدمات المسجّلين</p></div><div class="item-actions"><button id="refresh-providers" class="plain-button" type="button">تحديث</button><button id="logout" class="danger-button" type="button">تسجيل الخروج</button></div></div>
-        <div class="providers-summary"><article><span>إجمالي المسجّلين</span><strong id="total-count">0</strong></article><article><span>الفعّالون</span><strong id="active-count">0</strong></article><article><span>المعطّلون</span><strong id="inactive-count">0</strong></article><article><span>إجمالي المقبوض USD</span><strong id="received-total">0</strong></article></div>
+        <div class="providers-summary"><article><span>إجمالي المسجّلين</span><strong id="total-count">0</strong></article><article><span>الفعّالون</span><strong id="active-count">0</strong></article><article><span>المعطّلون إداريًا</span><strong id="inactive-count">0</strong></article><article><span>الاشتراكات المنتهية</span><strong id="expired-count">0</strong></article><article><span>إجمالي المقبوض USD</span><strong id="received-total">0</strong></article></div>
         <div class="providers-filters">
           <label class="search-wide"><span>بحث شامل</span><input id="provider-search" type="search" placeholder="الاسم، الهاتف، العنوان، المنطقة أو البلدة"></label>
-          <label><span>الحالة</span><select id="status-filter"><option value="all">الكل</option><option value="active">فعّال</option><option value="inactive">معطّل</option><option value="verified">موثّق</option></select></label>
+          <label><span>الحالة</span><select id="status-filter"><option value="all">الكل</option><option value="active">فعّال</option><option value="inactive">معطّل إداريًا</option><option value="expired">منتهي الاشتراك</option><option value="no-expiry">بلا تاريخ انتهاء</option><option value="verified">موثّق</option></select></label>
           <label><span>المنطقة</span><select id="region-filter"><option value="all">كل المناطق</option></select></label>
           <label><span>الفئة</span><select id="category-filter"><option value="all">كل الفئات</option></select></label>
           <button id="clear-filters" class="plain-button" type="button">مسح الفلاتر</button>
@@ -37,7 +37,7 @@
     .provider-editor::backdrop { background:#092c20aa; }
     .provider-editor input[type="checkbox"] { width:1.25rem; min-height:1.25rem; }
   </style>
-  <script type="module" src="js/admin-providers.js?v=10.0.11"></script>
+  <script type="module" src="js/admin-providers.js?v=10.0.11-term"></script>
   <script src="js/i18n.js?v=10.1.8"></script>
 </body>
 </html>

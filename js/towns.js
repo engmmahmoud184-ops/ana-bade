@@ -1,7 +1,7 @@
 import { getRegionById } from "./services/regions-service.js";
 import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { normalizeSearch, showNotice } from "./ui.js";
-import { getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=9.9.0";
+import { getAllActiveProviders, townIdVariants } from "./services/providers-service.js?v=10.1.0";
 
 const params = new URLSearchParams(location.search);
 const regionId = params.get("region");

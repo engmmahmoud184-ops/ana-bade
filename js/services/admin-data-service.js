@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, getDocs, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { db } from "../firebase.js";
+import { listingExpiryMs, renewedListingExpiry } from "../listing-term.js";
 
 const sortArabic = (items, field="nameAr") => items.sort((a,b)=>(a[field]||"").localeCompare(b[field]||"","ar"));
 const allDocs = async name => (await getDocs(collection(db,name))).docs.map(item=>({id:item.id,...item.data()}));
@@ -32,6 +33,20 @@ export async function addSpecialtyAdmin({ categoryId, nameAr, nameEn, isActive, 
 }
 
 export function updateProviderAdmin(id,data){ return updateDoc(doc(db,"providers",id),{...data,updatedAt:serverTimestamp()}); }
+export function renewProviderListingAdmin(id, reviewedExpiryMs) {
+  const provider = doc(db, "providers", id);
+  return runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(provider);
+    if (!snapshot.exists()) throw new Error("البروفايل غير موجود.");
+    const data = snapshot.data();
+    if (listingExpiryMs(data) !== reviewedExpiryMs) {
+      throw new Error("تغيّر تاريخ انتهاء الاشتراك. حدّث القائمة وتحقّق من التاريخ قبل التجديد.");
+    }
+    const listingExpiresAt = Timestamp.fromDate(renewedListingExpiry(data));
+    transaction.update(provider, { listingExpiresAt, listingRenewedAt:serverTimestamp(), updatedAt:serverTimestamp() });
+    return listingExpiresAt;
+  });
+}
 export function updateRegionAdmin(id,data){ return updateDoc(doc(db,"regions",id),data); }
 export function updateTownAdmin(id,data){ return updateDoc(doc(db,"towns",id),data); }
 
