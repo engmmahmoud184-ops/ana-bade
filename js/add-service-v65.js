@@ -4,7 +4,7 @@ import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
 import { app } from "./firebase.js";
-import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.8";
+import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.9";
 import { createPaymentIdentity } from "./payment-reference.js?v=10.0.8";
 import { prepareBusinessImage } from "./prepare-business-image.js";
 

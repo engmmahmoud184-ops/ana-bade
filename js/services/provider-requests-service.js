@@ -37,7 +37,7 @@ export async function submitProviderRequest(data, imageFile = null, onProgress =
     listingYears: 2, paymentStatus: "awaiting_review", description: data.description.trim(),
     providedItems: Array.isArray(data.providedItems) ? data.providedItems.map(item => item.trim()).filter(Boolean).slice(0, 10) : [],
     imageUrl, imagePath,
-    status: "pending", source: "website", createdAt: serverTimestamp()
+    status: "pending", source: "website", createdAt: serverTimestamp(),
     ...(data.hasDiscount === true ? { feeUsd:10 } : {}),
   });
   return requestRef;
