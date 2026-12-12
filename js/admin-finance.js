@@ -5,7 +5,7 @@ import { auth } from "./auth.js";
 import { app, db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
 import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.4";
-import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin } from "./services/referral-accounts-service.js";
+import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=10.1.9";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -227,7 +227,57 @@ function referralPasswordEditor(account) {
   return panel;
 }
 
-function renderReferrals(savedRegistrationId) {
+function referralProfileEditor(account) {
+  const panel = make("details");
+  panel.append(make("summary", null, "تعديل معلومات المندوب"));
+  const form = make("form", "referral-account-form");
+  const fields = [
+    ["name", "اسم المندوب", "input", 100],
+    ["region", "المنطقة", "input", 100],
+    ["notes", "ملاحظات الإدارة", "textarea", 500]
+  ].map(([key, title, tag, maxLength]) => {
+    const label = make("label");
+    const field = make(tag);
+    Object.assign(field, { name:key, maxLength, value:account[key] ?? "" });
+    label.append(make("span", null, title), field);
+    form.append(label);
+    return field;
+  });
+  fields[0].required = true;
+  fields[1].placeholder = "مثال: بيروت، الحمرا";
+  fields[2].rows = 3;
+  const save = make("button", "secondary-button", "حفظ التعديلات");
+  save.type = "submit";
+  const feedback = make("p", "form-status");
+  feedback.setAttribute("role", "status");
+  form.append(save, feedback);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (save.disabled || !currentAdmin || auth.currentUser?.uid !== currentAdmin.uid) return;
+    const changes = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]));
+    for (const field of fields) field.disabled = true;
+    save.disabled = true;
+    feedback.textContent = "جارٍ الحفظ…";
+    try {
+      await updateReferralAccountAdmin(account.uid, changes);
+      Object.assign(account, changes, { updatedAt:new Date() });
+      if (panel.isConnected) {
+        renderReferrals(undefined, true);
+        $("#referral-details summary")?.focus();
+      }
+    } catch (error) {
+      console.error(error);
+      feedback.textContent = "تعذّر حفظ التعديلات. حاول مجدداً.";
+    } finally {
+      for (const field of fields) field.disabled = false;
+      save.disabled = false;
+    }
+  });
+  panel.append(form);
+  return panel;
+}
+
+function renderReferrals(savedRegistrationId, profileSaved = false) {
   const grid = $("#referrals-grid");
   const details = $("#referral-details");
   const groups = referralGroups();
@@ -241,10 +291,10 @@ function renderReferrals(savedRegistrationId) {
       renderReferrals();
       details.querySelector("h3").focus();
     });
-    return tableRow([group.account?.name, group.code, group.account?.email, accountStatus(group.account),
+    return tableRow([group.account?.name, group.code, group.account?.email, group.account?.region, accountStatus(group.account),
       String(group.requests.length), money(paidTotal(group)) + " USD", button]);
   });
-  grid.replaceChildren(rows.length ? table(["اسم المندوب", "الرمز", "البريد", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
+  grid.replaceChildren(rows.length ? table(["اسم المندوب", "الرمز", "البريد", "المنطقة", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
     : make("p", "finance-empty", "لا يوجد مندوبون بعد."));
   const group = groups.find(item => item.code === selectedReferralCode);
   grid.hidden = Boolean(group);
@@ -263,6 +313,7 @@ function renderReferrals(savedRegistrationId) {
   const card = make("article", "referral-ledger-card");
   const values = make("div", "ledger-values");
   values.append(info("رمز المندوب", group.code), info("البريد الإلكتروني", group.account?.email),
+    info("المنطقة", group.account?.region), info("ملاحظات الإدارة", group.account?.notes, "referral-profile-notes"),
     info("حالة الدخول", accountStatus(group.account)), info("تاريخ إنشاء الحساب", dateLabel(group.account?.createdAt)),
     info("آخر تحديث للحساب", dateLabel(group.account?.updatedAt)),
     info("عدد التسجيلات", String(group.requests.length)), info("المدفوع للمندوب", money(paidTotal(group)) + " USD"),
@@ -271,7 +322,12 @@ function renderReferrals(savedRegistrationId) {
   accountAction.type = "button";
   accountAction.addEventListener("click", () => toggleReferralAccount(group));
   card.append(title, values, accountAction);
-  if (group.account) card.append(referralPasswordEditor(group.account));
+  if (group.account) card.append(referralProfileEditor(group.account), referralPasswordEditor(group.account));
+  if (profileSaved) {
+    const notice = make("p", "form-status", "تم حفظ معلومات المندوب.");
+    notice.setAttribute("role", "status");
+    card.append(notice);
+  }
   const byRequest = new Map(group.payouts.filter(item => item.requestId).map(item => [item.requestId, item]));
   details.append(back, card, make("h4", null, "التسجيلات ومحاسبة المندوب"));
   if (!group.requests.length) {
@@ -365,7 +421,11 @@ $("#create-referral-form").addEventListener("submit", async event => {
   button.disabled = true;
   status.textContent = "جارٍ إنشاء الحساب…";
   try {
-    await createReferralAccountAdmin({ name:$("#new-referral-name").value, referralCode:$("#new-referral-code").value, email:$("#new-referral-email").value, password:$("#new-referral-password").value });
+    await createReferralAccountAdmin({
+      name:$("#new-referral-name").value, referralCode:$("#new-referral-code").value,
+      email:$("#new-referral-email").value, password:$("#new-referral-password").value,
+      region:$("#new-referral-region").value, notes:$("#new-referral-notes").value
+    });
     status.textContent = "تم إنشاء الحساب. أعطِ المندوب البريد وكلمة المرور ورابط بوابة المندوب.";
     form.reset();
     await loadFinance();
