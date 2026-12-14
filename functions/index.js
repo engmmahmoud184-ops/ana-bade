@@ -43,3 +43,5 @@ exports.setReferralPassword = onCall(async request => {
   }
   return { updated: true };
 });
+exports.recordVisit = require("./traffic").recordVisit;
+exports.trafficReport = require("./traffic").trafficReport;

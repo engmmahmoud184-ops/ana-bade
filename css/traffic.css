@@ -1,0 +1,14 @@
+#traffic {margin:20px 0;padding:clamp(12px,3vw,24px);background:white;border:1px solid #dbe8e1;border-radius:18px;min-width:0;overflow:hidden;color:#163e32}
+#traffic header,.traffic-sources {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#traffic h2 {margin:0;font-size:1.25rem}
+#traffic p,#traffic small {color:#526b63}
+.traffic-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.traffic-cards div,.traffic-sources span {padding:12px;background:#f0f8f4;border-radius:12px;font-size:.9rem}
+.traffic-cards strong {display:block;text-align:right;color:#087a3f;font-size:1.4rem;overflow-wrap:anywhere}
+.traffic-bars {display:flex;align-items:end;overflow-x:auto;gap:5px;padding-bottom:8px}
+.traffic-bars div {flex:1 0 30px;text-align:center;font:12px Arial}
+.traffic-bars i {display:block;background:#25996a;border-radius:5px 5px 0 0;margin:6px auto;width:75%}
+.traffic-bars div:last-child i {background:#07583d}
+.traffic-sources {margin-bottom:15px}
+.traffic-sources b {margin-inline-start:8px;color:#087a3f}
+@media(max-width:720px){.traffic-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
