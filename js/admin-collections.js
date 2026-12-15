@@ -3,6 +3,7 @@ import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
+import { getReferralPayoutsAdmin, isReferralPayoutPaid } from "./services/referral-payouts-service.js?v=10.1.4";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -38,12 +39,29 @@ function info(label, value, className = "") {
   return box;
 }
 
-function updateSummary() {
-  const paid = collections.filter(item => item.paymentStatus === "paid");
+function updateSummary(payouts) {
+  const paid = collections.filter(item => Number(item.amountReceivedUsd) > 0);
   const waived = collections.filter(item => item.paymentStatus === "waived");
   const total = collections.reduce((sum, item) => sum + (Number(item.amountReceivedUsd) || 0), 0);
-  const paidWithAmount = paid.filter(item => Number(item.amountReceivedUsd) > 0);
-  const average = paidWithAmount.length ? total / paidWithAmount.length : 0;
+  const average = paid.length ? total / paid.length : 0;
+  const byId = new Map(paid.map(item => [item.id, item]));
+  let otherCents = 0;
+  let commissionCents = 0;
+  for (const payout of payouts.filter(isReferralPayoutPaid)) {
+    const request = byId.get(payout.requestId);
+    const cents = Math.round(Number(payout.amountUsd || 0) * 100);
+    if (!request) {
+      otherCents += cents;
+      continue;
+    }
+    request.commissionCents += cents;
+    commissionCents += cents;
+  }
+  $("#commission-total").textContent = money(commissionCents / 100) + " USD";
+  $("#net-total").textContent = money(total - commissionCents / 100) + " USD";
+  const other = $("#other-payouts");
+  other.hidden = !otherCents;
+  other.textContent = `دفعات خارج التحصيلات الحالية بقيمة ${money(otherCents / 100)} USD، غير محسوبة في الصافي. راجع سجل دفعات المندوبين.`;
   $("#received-total").textContent = `${money(total)} USD`;
   $("#paid-count").textContent = paid.length.toLocaleString("en-US");
   $("#waived-count").textContent = waived.length.toLocaleString("en-US");
@@ -73,12 +91,15 @@ function renderCollections() {
   if (!items.length) return ledger.append(make("div", "finance-empty", "لا توجد مبالغ مطابقة للبحث والفلاتر."));
   items.forEach(item => {
     const card = make("article", "collection-card");
+    card.style.gridTemplateColumns = "repeat(auto-fit,minmax(min(100%,9rem),1fr))";
     const name = make("div", "collection-name");
     name.append(make("strong", null, item.name || "مقدم خدمة"), make("small", null, item.phone || "لا يوجد هاتف"));
     const status = item.paymentStatus === "waived" ? "إعفاء" : "مدفوع";
     card.append(
       name,
       info("المبلغ المقبوض", `${money(item.amountReceivedUsd)} USD`, "collection-amount"),
+      info("المدفوع للمندوب", item.amountReceivedUsd > 0 ? money(item.commissionCents / 100) + " USD" : "—"),
+      info("صافي التحصيل", item.amountReceivedUsd > 0 ? money(item.amountReceivedUsd - item.commissionCents / 100) + " USD" : "—", "collection-amount"),
       info("نوع الموافقة", status),
       info("رمز المندوب", item.referralCode || "بدون مندوب"),
       info("التاريخ ورقم الطلب", `${dateLabel(item.reviewedAt || item.createdAt)} · ${item.paymentReference || "—"}`)
@@ -90,9 +111,9 @@ function renderCollections() {
 async function loadCollections() {
   $("#collections-ledger").replaceChildren(make("div", "finance-empty", "جارٍ تحميل المقبوضات…"));
   try {
-    const requests = await getAllProviderRequestsAdmin();
-    collections = requests.filter(item => item.status === "approved");
-    updateSummary();
+    const [requests, payouts] = await Promise.all([getAllProviderRequestsAdmin(), getReferralPayoutsAdmin()]);
+    collections = requests.filter(item => item.status === "approved").map(item => ({ ...item, commissionCents:0 }));
+    updateSummary(payouts);
     renderCollections();
   } catch (error) {
     console.error(error);
