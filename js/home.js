@@ -28,17 +28,26 @@ async function loadPopularExamples(providers) {
   const combinations = new Map();
   providers.forEach(provider => {
     const town = townByVariant.get(provider.townId);
-    if (!town) return;
+    if (!town || (provider.regionId && provider.regionId !== town.regionId)) return;
     (provider.specialtyIds || []).forEach(specialtyId => {
       const specialty = specialtyById.get(specialtyId);
-      if (!specialty) return;
+      if (!specialty || specialty.categoryId !== provider.categoryId) return;
       const key = `${town.id}::${specialtyId}`;
       const current = combinations.get(key) || { town, specialty, categoryId:provider.categoryId, count:0 };
       current.count += 1;
       combinations.set(key, current);
     });
   });
-  const examples = [...combinations.values()].sort((a, b) => b.count - a.count || localizedName(a.specialty).localeCompare(localizedName(b.specialty), isEnglish() ? "en" : "ar")).slice(0, 4);
+  const ranked = [...combinations.values()].sort((a, b) =>
+    b.count - a.count || localizedName(a.specialty).localeCompare(localizedName(b.specialty), isEnglish() ? "en" : "ar"));
+  const examples = [];
+  const usedTowns = new Set();
+  for (const example of ranked) {
+    if (usedTowns.has(example.town.id)) continue;
+    usedTowns.add(example.town.id);
+    examples.push(example);
+    if (examples.length === 4) break;
+  }
   if (!examples.length) return;
   searchExamples.replaceChildren();
   const label = document.createElement("span");
