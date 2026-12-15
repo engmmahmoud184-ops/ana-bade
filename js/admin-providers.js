@@ -1,7 +1,9 @@
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
-import { db } from "./firebase.js";
+import { db, storage } from "./firebase.js";
+import { getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
+import { prepareBusinessImage } from "./prepare-business-image.js";
 import { getAllCategoriesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllSpecialtiesAdmin, getAllTownsAdmin, renewProviderListingAdmin, updateProviderAdmin } from "./services/admin-data-service.js?v=10.1.2";
 import { isListingExpired, isProviderVisible, listingExpiryMs, renewedListingExpiry } from "./listing-term.js";
 
@@ -177,6 +179,22 @@ async function toggleProvider(item, key) {
   }
 }
 
+async function uploadProviderLogo(file) {
+  const image = await prepareBusinessImage(file);
+  const id = crypto.randomUUID();
+  const metadata = { contentType:"image/webp" };
+  const path = `provider-uploads/${auth.currentUser.uid}/${id}/business.webp`;
+  let snapshot;
+  try {
+    snapshot = await uploadBytes(ref(storage, path), image, metadata);
+  } catch (error) {
+    // Older deployments still use the original registration upload path.
+    if (error.code !== "storage/unauthorized") throw error;
+    snapshot = await uploadBytes(ref(storage, `provider-images/${id}/business.webp`), image, metadata);
+  }
+  return { imagePath:snapshot.ref.fullPath, imageUrl:await getDownloadURL(snapshot.ref) };
+}
+
 function editProvider(item) {
   const dialog = document.createElement("dialog");
   dialog.className = "provider-editor";
@@ -198,6 +216,53 @@ function editProvider(item) {
     return control;
   }
 
+  const logo = make("div", "field field-full provider-logo-editor");
+  const preview = make("img");
+  preview.alt = "معاينة اللوغو";
+  const picker = make("input");
+  Object.assign(picker, { type:"file", accept:"image/jpeg,image/png,image/webp" });
+  const label = make("label", "field", "اختيار لوغو أو صورة جديدة");
+  label.append(picker);
+  const feedback = make("small");
+  feedback.setAttribute("role", "status");
+  let previewUrl = "";
+  let uploadedLogo = null;
+  function showLogo(url) {
+    preview.hidden = !url;
+    if (url) preview.src = url;
+    else preview.removeAttribute("src");
+  }
+  function resetLogo() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    uploadedLogo = null;
+    picker.value = "";
+    fields.imageUrl.disabled = false;
+    undo.hidden = true;
+    feedback.textContent = "";
+    showLogo(fields.imageUrl.value.trim());
+  }
+  const undo = actionButton("إلغاء اختيار الصورة", "plain-button", resetLogo);
+  undo.hidden = true;
+  showLogo(item.imageUrl);
+  picker.addEventListener("change", () => {
+    const file = picker.files[0];
+    if (!file) return resetLogo();
+    if (!picker.accept.split(",").includes(file.type) || !file.size || file.size > 3 * 1024 * 1024) {
+      resetLogo();
+      feedback.textContent = "اختر صورة JPEG أو PNG أو WebP بحجم لا يتجاوز 3MB.";
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    uploadedLogo = null;
+    fields.imageUrl.disabled = true;
+    undo.hidden = false;
+    feedback.textContent = "ستُعتمد الصورة الجديدة عند حفظ التعديلات.";
+    showLogo(previewUrl);
+  });
+  logo.append(preview, label, make("small", null, "JPEG أو PNG أو WebP حتى 3MB"), undo, feedback);
+  grid.append(logo);
   field("name", "اسم البزنس").required = true;
   const region = field("regionId", "المنطقة", "select");
   const town = field("townId", "البلدة", "select");
@@ -234,6 +299,7 @@ function editProvider(item) {
     googleMapsUrl:"رابط الخريطة", websiteUrl:"الموقع الإلكتروني", facebookUrl:"فيسبوك",
     instagramUrl:"إنستغرام", youtubeUrl:"يوتيوب", tiktokUrl:"تيك توك", imageUrl:"رابط اللوغو أو الصورة"
   })) field(key, label, "url");
+  fields.imageUrl.addEventListener("change", () => showLogo(fields.imageUrl.value.trim()));
   field("email", "البريد الإلكتروني", "email");
   field("referralCode", "رمز المندوب");
   const amount = field("amountReceivedUsd", "المبلغ المقبوض بالدولار", "number");
@@ -251,7 +317,10 @@ function editProvider(item) {
   form.append(title, grid, controls);
   dialog.append(form);
   document.body.append(dialog);
-  dialog.addEventListener("close", () => dialog.remove(), { once:true });
+  dialog.addEventListener("close", () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    dialog.remove();
+  }, { once:true });
   dialog.addEventListener("cancel", event => { if (save.disabled) event.preventDefault(); });
 
   form.addEventListener("submit", async event => {
@@ -267,10 +336,20 @@ function editProvider(item) {
       status.textContent = "أدخل اسماً صالحاً وحتى 10 بنود، بحد أقصى 40 حرفاً للبند.";
       return;
     }
-    if (fields.imageUrl.value.trim() !== (item.imageUrl || "")) changes.imagePath = "";
-    save.disabled = cancel.disabled = true;
+    const file = picker.files[0];
+    if (changes.imageUrl !== (item.imageUrl || "")) changes.imagePath = "";
+    else delete changes.imageUrl;
+    save.disabled = cancel.disabled = picker.disabled = undo.disabled = true;
+    fields.imageUrl.disabled = true;
     status.textContent = "جارٍ الحفظ…";
     try {
+      if (file) {
+        if (!uploadedLogo) {
+          status.textContent = "جارٍ تجهيز اللوغو ورفعه…";
+          uploadedLogo = await uploadProviderLogo(file);
+        }
+        Object.assign(changes, uploadedLogo);
+      }
       await updateProviderAdmin(item.id, changes);
       Object.assign(item, changes);
       providers.sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
@@ -279,8 +358,11 @@ function editProvider(item) {
       renderProviders();
     } catch (error) {
       console.error(error);
-      status.textContent = "تعذر حفظ التعديلات. حاول مجدداً.";
-      save.disabled = cancel.disabled = false;
+      status.textContent = file && !uploadedLogo
+        ? "تعذّر تجهيز الصورة أو رفعها. جرّب مجدداً أو اختر صورة أخرى."
+        : "تعذر حفظ التعديلات. حاول مجدداً.";
+      save.disabled = cancel.disabled = picker.disabled = undo.disabled = false;
+      fields.imageUrl.disabled = Boolean(file);
     }
   });
   dialog.showModal();
