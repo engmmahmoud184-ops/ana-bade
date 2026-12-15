@@ -1,4 +1,4 @@
-import { getAllActiveTowns, getTownById } from "./services/towns-service.js";
+import { getActiveTownsByRegion, getAllActiveTowns, getTownById } from "./services/towns-service.js";
 import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
@@ -9,7 +9,7 @@ import { normalizeSearch, showNotice } from "./ui.js";
 const params = new URLSearchParams(location.search);
 const townId = params.get("town");
 const regionId = params.get("region");
-const regionalSearch = Boolean(regionId && !townId);
+const nationwide = !townId && !regionId && params.get("scope") === "lebanon";
 const categoryId = params.get("category");
 const specialtyId = params.get("specialty");
 const searchTerm = String(params.get("term") || "").trim().slice(0, 40);
@@ -36,6 +36,17 @@ function providerTermScore(provider, term) {
     if (tokens.length && tokens.every(token => candidate.includes(token))) return Math.max(best, 1);
     return best;
   }, 0);
+}
+
+function distanceFromTown(origin, town) {
+  const coordinates = [origin, town].flatMap(item => [
+    item.latitude ?? item.lat ?? item.location?.latitude,
+    item.longitude ?? item.lng ?? item.location?.longitude
+  ]);
+  if (!coordinates.every(Number.isFinite)) return Infinity;
+  const [lat1, lon1, lat2, lon2] = coordinates.map(value => value * Math.PI / 180);
+  return Math.sin((lat2 - lat1) / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
 }
 
 function groupHeading(title, count, description, className = "") {
@@ -81,35 +92,72 @@ function createGeneratedLogo(element, name, service) {
   element.append(mark, title, subtitle);
 }
 
-if ((!townId && !regionId) || !categoryId) {
+if ((!townId && !regionId && !nationwide) || !categoryId) {
   showNotice(container, "الاختيارات غير مكتملة.", "ارجع واختر الفئة والمنطقة والبلدة أولاً.", true);
 } else {
   try {
-    const [place, category, specialty, regionTowns] = await Promise.all([
-      regionalSearch ? getRegionById(regionId) : getTownById(townId),
+    const [place, category, specialty] = await Promise.all([
+      townId ? getTownById(townId) : nationwide ? { nameAr:"لبنان", nameEn:"Lebanon" } : getRegionById(regionId),
       getCategoryById(categoryId),
-      specialtyId ? getSpecialtyById(specialtyId) : null,
-      regionalSearch ? getAllActiveTowns() : []
+      specialtyId ? getSpecialtyById(specialtyId) : null
     ]);
     if (!place || !category || (specialtyId && !specialty)) throw new Error("Selection not found");
-    const towns = regionalSearch
-      ? regionTowns.filter(town => town.regionId === regionId)
-        .sort((a, b) => localizedName(a).localeCompare(localizedName(b), isEnglish() ? "en" : "ar"))
-      : [place];
-    const townByVariant = new Map(towns.flatMap(town => townIdVariants(town).map(id => [id, town])));
-    const allProviders = regionalSearch
-      ? (await getAllActiveProviders()).filter(provider =>
-        townByVariant.has(provider.townId) &&
-        (!provider.regionId || provider.regionId === regionId) &&
-        provider.categoryId === categoryId &&
-        (!specialtyId || (Array.isArray(provider.specialtyIds) && provider.specialtyIds.includes(specialtyId))))
-        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"))
-      : await getActiveProviders({ townIds: [...townByVariant.keys()], categoryId, specialtyId });
+    const parentId = townId ? place.regionId : regionId;
+    let allProviders = [];
+    if (townId) {
+      const local = await getActiveProviders({ townIds:townIdVariants(place), categoryId, specialtyId });
+      allProviders = local.filter(provider => !provider.regionId || provider.regionId === parentId);
+    }
+    const expanded = Boolean(townId && !allProviders.length && parentId);
+    const regionalSearch = !townId || expanded;
+    let scope = place;
+    let towns = [place];
+    const townByProvider = new Map();
+    if (regionalSearch) {
+      const [area, activeTowns, activeProviders] = await Promise.all([
+        expanded ? getRegionById(parentId) : place,
+        nationwide ? getAllActiveTowns() : getActiveTownsByRegion(parentId),
+        getAllActiveProviders()
+      ]);
+      scope = area || place;
+      towns = activeTowns.sort((a, b) => localizedName(a).localeCompare(localizedName(b), isEnglish() ? "en" : "ar"));
+      const byId = new Map(towns.map(town => [town.id, town]));
+      const aliases = new Map();
+      for (const town of towns) {
+        for (const key of townIdVariants(town)) {
+          if (!aliases.has(key)) aliases.set(key, []);
+          aliases.get(key).push(town);
+        }
+      }
+      allProviders = activeProviders.filter(provider => {
+        if (provider.categoryId !== categoryId || (specialtyId && !provider.specialtyIds?.includes(specialtyId))) return false;
+        const exact = byId.get(provider.townId);
+        const candidates = exact ? [exact] : aliases.get(provider.townId) || [];
+        const matches = candidates.filter(town => !provider.regionId || town.regionId === provider.regionId);
+        if (matches.length !== 1 || matches[0].id === townId) return false;
+        townByProvider.set(provider.id, matches[0]);
+        return true;
+      }).sort((a, b) => {
+        if (expanded) {
+          const distanceA = distanceFromTown(place, townByProvider.get(a.id));
+          const distanceB = distanceFromTown(place, townByProvider.get(b.id));
+          if (distanceA !== distanceB) return distanceA - distanceB;
+        }
+        return String(a.name || "").localeCompare(String(b.name || ""), "ar");
+      });
+    }
     const serviceLabel = localizedName(specialty || category);
     const townSearch = new URLSearchParams({ region: regionalSearch ? regionId : place.regionId, category: categoryId });
     if (specialtyId) townSearch.set("specialty", specialtyId);
     if (searchTerm) townSearch.set("term", searchTerm);
     const townsUrl = `providers.html?${townSearch}`;
+    if (expanded && allProviders.length) {
+      const message = document.querySelector("#expanded-search");
+      message.textContent = isEnglish()
+        ? `No results in ${localizedName(place)}. Showing the same service in other towns in ${localizedName(scope)}.`
+        : `ما لقينا «${serviceLabel}» في ${localizedName(place)}. هيدي خيارات بنفس الاختصاص ببلدات تانية ضمن ${localizedName(scope)}.`;
+      message.hidden = false;
+    }
     if (regionalSearch) {
       document.querySelector(".breadcrumbs").hidden = true;
       const backLink = document.querySelector("#specialties-back-link");
@@ -124,12 +172,12 @@ if ((!townId && !regionId) || !categoryId) {
     }
 
     function renderResults(selectedTown = "") {
-      const providers = selectedTown ? allProviders.filter(provider => townByVariant.get(provider.townId)?.id === selectedTown) : allProviders;
+      const providers = selectedTown ? allProviders.filter(provider => townByProvider.get(provider.id)?.id === selectedTown) : allProviders;
       const rankedProviders = searchTerm ? providers.map(provider => ({ provider, score:providerTermScore(provider, searchTerm) }))
-        .sort((a, b) => b.score - a.score || (a.provider.name || "").localeCompare(b.provider.name || "", "ar", { sensitivity:"base" })) : providers.map(provider => ({ provider, score:0 }));
+        .sort((a, b) => b.score - a.score) : providers.map(provider => ({ provider, score:0 }));
       const matchingCount = rankedProviders.filter(entry => entry.score > 0).length;
 
-      const townName = localizedName(towns.find(town => town.id === selectedTown) || place);
+      const townName = localizedName(towns.find(town => town.id === selectedTown) || scope);
       document.querySelector("#providers-title").textContent = isEnglish() ? `${serviceLabel} in ${townName}` : `${serviceLabel} في ${townName}`;
       document.querySelector("#providers-subtitle").textContent = !providers.length
         ? ""
@@ -146,12 +194,15 @@ if ((!townId && !regionId) || !categoryId) {
         showNotice(
           container,
           isEnglish() ? "No providers found here." : "ما لقينا مقدّمي خدمة هون.",
-          regionalSearch ? (isEnglish() ? "Try a different region." : "جرّب محافظة تانية.") : (isEnglish() ? "Try all towns in this region." : "فيك توسّع البحث لكل بلدات المحافظة.")
+          nationwide ? (isEnglish() ? "Try a different service." : "جرّب خدمة تانية.") : (isEnglish() ? "You can search for the same service across Lebanon." : "فيك تفتّش عن نفس الخدمة بكل لبنان.")
         );
         const browseTowns = document.createElement("a");
         browseTowns.className = "back-link";
-        browseTowns.href = regionalSearch ? "index.html#smart-search-title" : townsUrl;
-        browseTowns.textContent = regionalSearch ? (isEnglish() ? "Back to search" : "العودة للبحث") : (isEnglish() ? "Search all towns" : "فتّش بكل بلدات المحافظة");
+        const countrySearch = new URLSearchParams(townSearch);
+        countrySearch.delete("region");
+        countrySearch.set("scope", "lebanon");
+        browseTowns.href = nationwide ? "index.html#smart-search-title" : "providers.html?" + countrySearch;
+        browseTowns.textContent = nationwide ? (isEnglish() ? "Back to search" : "العودة للبحث") : (isEnglish() ? "Search all Lebanon" : "فتّش بكل لبنان");
         container.append(browseTowns);
       } else {
         rankedProviders.forEach(({ provider, score }, index) => {
@@ -165,7 +216,7 @@ if ((!townId && !regionId) || !categoryId) {
           const card = document.createElement("article");
           card.className = `provider-card${score > 0 ? " provider-card-matched" : ""}`;
           const specialtyPart = specialtyId ? `&specialty=${encodeURIComponent(specialtyId)}` : "";
-          const profileUrl = `provider.html?id=${encodeURIComponent(provider.id)}&town=${encodeURIComponent(townByVariant.get(provider.townId)?.id || provider.townId)}&category=${encodeURIComponent(categoryId)}${specialtyPart}`;
+          const profileUrl = `provider.html?id=${encodeURIComponent(provider.id)}&town=${encodeURIComponent(townByProvider.get(provider.id)?.id || townId)}&category=${encodeURIComponent(categoryId)}${specialtyPart}`;
           const call = phoneHref(provider.phone);
           const whatsapp = whatsappHref(provider.whatsapp || provider.phone);
           card.innerHTML = `<a class="provider-logo-link" href="${profileUrl}"><span class="provider-avatar" aria-hidden="true"></span></a><h2><a class="provider-name-link" href="${profileUrl}"></a></h2><div class="contact-actions">${actionLink(isEnglish() ? "Message on WhatsApp" : "مراسلة واتساب", whatsapp, "whatsapp-button", whatsappIcon, true)}${actionLink(isEnglish() ? "Call now" : "اتصل الآن", call, "call-button", phoneIcon)}</div>`;
@@ -181,7 +232,7 @@ if ((!townId && !regionId) || !categoryId) {
           if (regionalSearch) {
             const townLabel = document.createElement("p");
             townLabel.className = "result-town-label";
-            townLabel.textContent = localizedName(townByVariant.get(provider.townId));
+            townLabel.textContent = localizedName(townByProvider.get(provider.id));
             card.querySelector("h2").after(townLabel);
           }
           card.querySelector(".provider-logo-link").setAttribute("aria-label", `فتح بروفايل ${providerName}`);
@@ -193,7 +244,7 @@ if ((!townId && !regionId) || !categoryId) {
     if (regionalSearch && allProviders.length) {
       const counts = new Map();
       for (const provider of allProviders) {
-        const id = townByVariant.get(provider.townId)?.id;
+        const id = townByProvider.get(provider.id)?.id;
         counts.set(id, (counts.get(id) || 0) + 1);
       }
       const filter = document.querySelector("#results-town-filter");
