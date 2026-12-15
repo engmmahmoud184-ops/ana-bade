@@ -1,4 +1,5 @@
 import { normalizeSearch } from "./ui.js";
+import { isListingExpired, listingExpiryMs } from "./listing-term.js";
 
 const form = document.querySelector("#smart-search-form");
 const serviceInput = document.querySelector("#service-search");
@@ -132,6 +133,8 @@ function matchScore(item, query) {
   if (haystack.includes(needle)) return 82;
   const tokens = needle.split(" ");
   if (tokens.every(token => haystack.includes(token))) return 65;
+  if (item.type === "provided-item" && tokens.length > 1 &&
+      tokens.every(token => haystack.includes(token) || item.specialtyText.includes(token))) return 65;
   if (tokens.some(token => haystack.includes(token))) return 35;
   return 0;
 }
@@ -264,7 +267,10 @@ function suggestionsFor(kind, query) {
   let items = kind === "service" ? serviceItems : locationItems;
   if (kind === "service" && searchable(query)) {
     const hasStrongLeaf = items.some(item => (item.type === "specialty" || item.type === "provided-item") && matchScore(item, query) >= 65);
-    if (hasStrongLeaf) items = items.filter(item => item.type !== "category");
+    if (hasStrongLeaf) {
+      const multiWord = searchable(query).includes(" ");
+      items = items.filter(item => item.type !== "category" && (!multiWord || matchScore(item, query) >= 65));
+    }
   }
   return ranked(items, query);
 }
@@ -371,13 +377,33 @@ function providedItemSearchItems(providers, specialtyById) {
     searchTerm:item.label,
     providerCount:item.count,
     meta:`${itemName(item.specialty)} · ${item.count} ${language() === "en" ? (item.count === 1 ? "provider" : "providers") : (item.count === 1 ? "مقدّم" : "مقدّمين")}`,
-    searchText:item.normalized
+    searchText:item.normalized,
+    specialtyText:searchable(`${item.specialty.nameAr} ${item.specialty.nameEn || ""}`)
   }));
 }
 
 const cacheKey = "anaBadde.directory.v1";
 let directory;
 let providers = [];
+const offeringsKey = "anaBadde.offerings.v1";
+let liveOfferingsLoaded = false;
+
+async function loadLocalOfferings() {
+  let items;
+  try {
+    items = JSON.parse(localStorage.getItem(offeringsKey));
+  } catch (error) {
+    console.warn("Offering cache unavailable", error);
+  }
+  if (!Array.isArray(items)) {
+    const response = await fetch("./js/search-offerings.json?v=1");
+    if (!response.ok) throw new Error("Offerings unavailable");
+    items = await response.json();
+  }
+  if (liveOfferingsLoaded) return;
+  providers = items.filter(item => !isListingExpired(item));
+  if (directory) applyDirectory(directory);
+}
 
 function refreshOpenLists() {
   if (!serviceList.hidden || document.activeElement === serviceInput) refresh(serviceInput, serviceList, "service");
@@ -441,11 +467,22 @@ async function syncDirectory() {
 
 async function loadSearchData() {
   const local = loadLocalDirectory();
+  loadLocalOfferings().catch(error => console.warn("Local offerings unavailable", error));
   import("./services/providers-service.js?v=10.1.0")
     .then(api => api.getAllActiveProviders())
     .then(items => {
-      providers = items;
+      liveOfferingsLoaded = true;
+      providers = items.filter(item => item.providedItems?.length && item.specialtyIds?.length)
+        .map(item => ({
+          providedItems:item.providedItems, specialtyIds:item.specialtyIds,
+          categoryId:item.categoryId, listingExpiresAt:listingExpiryMs(item)
+        }));
       if (directory) applyDirectory(directory);
+      try {
+        localStorage.setItem(offeringsKey, JSON.stringify(providers));
+      } catch (error) {
+        console.warn("Offering cache write failed", error);
+      }
     })
     .catch(error => console.warn("Product suggestions unavailable", error));
   await Promise.allSettled([local, syncDirectory()]);
