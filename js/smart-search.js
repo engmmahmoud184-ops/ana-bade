@@ -1,8 +1,3 @@
-import { getActiveRegions } from "./services/regions-service.js";
-import { getAllActiveTowns } from "./services/towns-service.js";
-import { getActiveCategories } from "./services/categories-service.js";
-import { getAllActiveSpecialties } from "./services/specialties-service.js";
-import { getAllActiveProviders } from "./services/providers-service.js?v=10.1.0";
 import { normalizeSearch } from "./ui.js";
 
 const form = document.querySelector("#smart-search-form");
@@ -88,6 +83,7 @@ let selectedLocation = null;
 let regionById = new Map();
 let categoryById = new Map();
 let ready = false;
+let searchLoadFailed = false;
 
 function language() {
   return localStorage.getItem("anaBadeLanguage") === "en" ? "en" : "ar";
@@ -110,16 +106,26 @@ function searchable(value) {
   return looseTokens(value).join(" ");
 }
 
+function latinLocationKeys(value) {
+  const name = normalizeSearch(value || "");
+  if (!/^[a-z0-9\s-]+$/.test(name)) return [];
+  const compact = name.replace(/[\s-]+/g, "");
+  const withoutArticle = name.replace(/^al[\s-]+/, "").replace(/[\s-]+/g, "");
+  return [compact, withoutArticle];
+}
+
 function matchScore(item, query) {
   const needle = searchable(query);
   if (!needle) return item.defaultRank ?? 10;
-  const haystack = item.searchText;
   if (item.type === "town" || item.type === "region") {
     const typedName = normalizeSearch(query);
     const names = [item.nameAr, item.nameEn].filter(Boolean).map(normalizeSearch);
     if (names.includes(typedName)) return 150;
+    const queryKey = latinLocationKeys(query)[0];
+    if (queryKey && latinLocationKeys(item.nameEn).includes(queryKey)) return 145;
     if (names.some(name => name.startsWith(typedName))) return 130;
   }
+  const haystack = item.searchText;
   if (haystack === needle) return 120;
   if (haystack.startsWith(needle)) return 100;
   if (item.type === "provided-item" && needle.includes(haystack)) return 92;
@@ -172,27 +178,24 @@ function setExpanded(input, list, expanded) {
     const otherList = list === serviceList ? locationList : serviceList;
     const otherInput = list === serviceList ? locationInput : serviceInput;
     otherList.hidden = true;
+    otherInput.closest(".smart-combobox").classList.remove("is-expanded");
     otherInput.setAttribute("aria-expanded", "false");
     otherInput.removeAttribute("aria-activedescendant");
   }
   input.setAttribute("aria-expanded", String(expanded));
   list.hidden = !expanded;
-  list.classList.toggle("is-mobile-open", expanded && mobileSearchQuery.matches);
+  input.closest(".smart-combobox").classList.toggle("is-expanded", expanded);
   if (!expanded) input.removeAttribute("aria-activedescendant");
   updateMobileSearchState();
 }
 
 function mobileSuggestionsHeader(input, list, kind) {
-  const header = document.createElement("li");
+  const header = document.createElement("div");
   header.className = "mobile-suggestions-head";
-  header.setAttribute("role", "presentation");
-  const copy = document.createElement("span");
   const title = document.createElement("b");
-  const query = document.createElement("small");
   title.textContent = kind === "service"
     ? (language() === "en" ? "What do you need?" : "شو بدّك؟")
     : (language() === "en" ? "Where do you need it?" : "وين بدّك؟");
-  query.textContent = input.value.trim() || (language() === "en" ? "Start typing to see suggestions" : "بلّش كتابة لتظهر الاقتراحات");
   const close = document.createElement("button");
   close.type = "button";
   close.setAttribute("aria-label", language() === "en" ? "Close suggestions" : "إغلاق الاقتراحات");
@@ -202,18 +205,24 @@ function mobileSuggestionsHeader(input, list, kind) {
     setExpanded(input, list, false);
     input.blur();
   });
-  copy.append(title, query);
-  header.append(copy, close);
+  header.append(title, close);
   return header;
 }
 
 function renderSuggestions(input, list, items, kind) {
   list.replaceChildren();
-  list.append(mobileSuggestionsHeader(input, list, kind));
+  list._items = items;
+  list._activeIndex = -1;
+  input.removeAttribute("aria-activedescendant");
   if (!items.length) {
     const empty = document.createElement("li");
     empty.className = "smart-suggestion-empty";
-    empty.textContent = language() === "en" ? "No matching suggestions" : "ما لقينا اقتراح مطابق";
+    empty.setAttribute("role", "status");
+    empty.textContent = searchLoadFailed
+      ? (language() === "en" ? "Could not load suggestions. Refresh to try again." : "ما قدرنا نحمّل الاقتراحات. حدّث الصفحة وجرّب من جديد.")
+      : !ready
+        ? (language() === "en" ? "Loading suggestions…" : "عم نحمّل الاقتراحات…")
+        : (language() === "en" ? "No matching suggestions" : "ما لقينا اقتراح مطابق");
     list.append(empty);
     setExpanded(input, list, true);
     return;
@@ -239,8 +248,6 @@ function renderSuggestions(input, list, items, kind) {
     option.addEventListener("click", () => choose(input, list, item, kind));
     list.append(option);
   });
-  list._items = items;
-  list._activeIndex = -1;
   setExpanded(input, list, true);
 }
 
@@ -263,8 +270,7 @@ function suggestionsFor(kind, query) {
 }
 
 function refresh(input, list, kind) {
-  if (!ready) return;
-  renderSuggestions(input, list, suggestionsFor(kind, input.value), kind);
+  renderSuggestions(input, list, ready ? suggestionsFor(kind, input.value) : [], kind);
 }
 
 function moveActive(input, list, direction) {
@@ -278,6 +284,10 @@ function moveActive(input, list, direction) {
 }
 
 function bindCombobox(input, list, kind) {
+  const panel = document.createElement("div");
+  panel.className = "mobile-search-panel";
+  input.before(panel);
+  panel.append(mobileSuggestionsHeader(input, list, kind), input, list);
   input.addEventListener("focus", () => refresh(input, list, kind));
   input.addEventListener("input", () => {
     input.classList.remove("has-selection");
@@ -296,15 +306,15 @@ function bindCombobox(input, list, kind) {
       setExpanded(input, list, false);
     }
   });
-  input.addEventListener("blur", () => window.setTimeout(() => setExpanded(input, list, false), 120));
+  panel.addEventListener("focusout", () => window.setTimeout(() => {
+    if (!panel.contains(document.activeElement)) setExpanded(input, list, false);
+  }, 120));
 }
 
 mobileSearchQuery.addEventListener("change", () => {
   if (!mobileSearchQuery.matches) {
     document.body.classList.remove("search-sheet-open");
     form.classList.remove("has-mobile-sheet");
-    serviceList.classList.remove("is-mobile-open");
-    locationList.classList.remove("is-mobile-open");
   }
   updateMobileSearchState();
 });
@@ -365,30 +375,85 @@ function providedItemSearchItems(providers, specialtyById) {
   }));
 }
 
-async function loadSearchData() {
-  try {
-    const [regions, towns, categories, specialties, providers] = await Promise.all([
-      getActiveRegions(), getAllActiveTowns(), getActiveCategories(), getAllActiveSpecialties(), getAllActiveProviders()
-    ]);
-    regionById = new Map(regions.map(item => [item.id, item]));
-    categoryById = new Map(categories.map(item => [item.id, item]));
-    const specialtyById = new Map(specialties.map(item => [item.id, item]));
-    serviceItems = [
-      ...providedItemSearchItems(providers, specialtyById),
-      ...categories.map((item, index) => ({ ...item, type:"category", typeRank:1, defaultRank:40 - index, categoryId:item.id, raw:item, searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${categoryAliases[item.id] || ""}`) })),
-      ...specialties.map(item => ({ ...item, type:"specialty", typeRank:0, defaultRank:25, raw:item, meta:itemName(categoryById.get(item.categoryId) || {}), searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${specialtyAliases[item.id] || ""}`) }))
-    ];
-    locationItems = [
-      ...towns.map(item => ({ ...item, type:"town", typeRank:0, defaultRank:30, raw:item, meta:itemName(regionById.get(item.regionId) || {}), searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${item.legacyKey || ""}`) })),
-      ...regions.map(item => ({ ...item, type:"region", typeRank:1, defaultRank:15, raw:item, searchText:searchable(`${item.nameAr} ${item.nameEn || ""}`) }))
-    ];
+const cacheKey = "anaBadde.directory.v1";
+let directory;
+let providers = [];
+
+function refreshOpenLists() {
+  if (!serviceList.hidden || document.activeElement === serviceInput) refresh(serviceInput, serviceList, "service");
+  if (!locationList.hidden || document.activeElement === locationInput) refresh(locationInput, locationList, "location");
+}
+
+function applyDirectory(data) {
+  const { regions, towns, categories, specialties } = data;
+  if (![regions, towns, categories, specialties].every(Array.isArray)) throw new Error("Invalid directory");
+  regionById = new Map(regions.map(item => [item.id, item]));
+  categoryById = new Map(categories.map(item => [item.id, item]));
+  const specialtyById = new Map(specialties.map(item => [item.id, item]));
+  serviceItems = [
+    ...providedItemSearchItems(providers, specialtyById),
+    ...categories.map((item, index) => ({ ...item, type:"category", typeRank:1, defaultRank:40 - index, categoryId:item.id, raw:item, searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${categoryAliases[item.id] || ""}`) })),
+    ...specialties.map(item => ({ ...item, type:"specialty", typeRank:0, defaultRank:25, raw:item, meta:itemName(categoryById.get(item.categoryId) || {}), searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${specialtyAliases[item.id] || ""}`) }))
+  ];
+  locationItems = [
+    ...towns.filter(item => regionById.has(item.regionId)).map(item => ({ ...item, type:"town", typeRank:0, defaultRank:30, raw:item, meta:itemName(regionById.get(item.regionId)), searchText:searchable(`${item.nameAr} ${item.nameEn || ""} ${item.legacyKey || ""}`) })),
+    ...regions.map(item => ({ ...item, type:"region", typeRank:1, defaultRank:15, raw:item, searchText:searchable(`${item.nameAr} ${item.nameEn || ""}`) }))
+  ];
+  directory = data;
+  if (!ready) {
     ready = true;
     submitButton.disabled = false;
     status.textContent = language() === "en" ? "Start typing and choose from the suggestions." : "بلّش كتابة واختار من الاقتراحات.";
+  }
+  if (selectedService) selectedService = serviceItems.find(item => item.type === selectedService.type && item.id === selectedService.id) || null;
+  if (selectedLocation) selectedLocation = locationItems.find(item => item.type === selectedLocation.type && item.id === selectedLocation.id) || null;
+  refreshOpenLists();
+}
+
+async function loadLocalDirectory() {
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) return applyDirectory(JSON.parse(cached));
   } catch (error) {
-    console.error("Smart search failed", error);
+    console.warn("Search cache unavailable", error);
+  }
+  const response = await fetch("./js/search-directory.json?v=1");
+  if (!response.ok) throw new Error("Directory unavailable");
+  const data = await response.json();
+  if (!ready) applyDirectory(data);
+}
+
+async function syncDirectory() {
+  const [regions, towns, categories, specialties] = await Promise.all([
+    import("./services/regions-service.js").then(api => api.getActiveRegions()),
+    import("./services/towns-service.js").then(api => api.getAllActiveTowns()),
+    import("./services/categories-service.js").then(api => api.getActiveCategories()),
+    import("./services/specialties-service.js").then(api => api.getAllActiveSpecialties())
+  ]);
+  const data = { regions, towns, categories, specialties };
+  applyDirectory(data);
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify(data, ["regions","towns","categories","specialties","id","nameAr","nameEn","legacyKey","categoryId","regionId"]));
+  } catch (error) {
+    console.warn("Search cache write failed", error);
+  }
+}
+
+async function loadSearchData() {
+  const local = loadLocalDirectory();
+  import("./services/providers-service.js?v=10.1.0")
+    .then(api => api.getAllActiveProviders())
+    .then(items => {
+      providers = items;
+      if (directory) applyDirectory(directory);
+    })
+    .catch(error => console.warn("Product suggestions unavailable", error));
+  await Promise.allSettled([local, syncDirectory()]);
+  if (!ready) {
+    searchLoadFailed = true;
     status.textContent = language() === "en" ? "Search is temporarily unavailable. Browse the categories below." : "تعذّر تجهيز البحث حالياً. فيك تتصفّح الفئات تحت.";
     status.classList.add("is-error");
+    refreshOpenLists();
   }
 }
 
