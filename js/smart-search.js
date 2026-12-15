@@ -1,5 +1,5 @@
 import { normalizeSearch } from "./ui.js";
-import { isListingExpired, listingExpiryMs } from "./listing-term.js";
+import { isListingExpired } from "./listing-term.js";
 
 const form = document.querySelector("#smart-search-form");
 const serviceInput = document.querySelector("#service-search");
@@ -264,6 +264,11 @@ function choose(input, list, item, kind) {
 }
 
 function suggestionsFor(kind, query) {
+  if (kind === "service" && providers.some(item => isListingExpired(item))) {
+    providers = providers.filter(item => !isListingExpired(item));
+    serviceItems = [...providedItemSearchItems(providers, new Map(directory.specialties.map(item => [item.id, item]))),
+      ...serviceItems.filter(item => item.type !== "provided-item")];
+  }
   let items = kind === "service" ? serviceItems : locationItems;
   if (kind === "service" && searchable(query)) {
     const hasStrongLeaf = items.some(item => (item.type === "specialty" || item.type === "provided-item") && matchScore(item, query) >= 65);
@@ -351,6 +356,7 @@ function destination(service, location) {
 function providedItemSearchItems(providers, specialtyById) {
   const grouped = new Map();
   providers.forEach(provider => {
+    if (isListingExpired(provider)) return;
     if (!Array.isArray(provider.providedItems) || !Array.isArray(provider.specialtyIds)) return;
     provider.providedItems.forEach(value => {
       const label = String(value || "").trim().replace(/\s+/g, " ");
@@ -449,43 +455,56 @@ async function loadLocalDirectory() {
   if (!ready) applyDirectory(data);
 }
 
-async function syncDirectory() {
-  const [regions, towns, categories, specialties] = await Promise.all([
-    import("./services/regions-service.js").then(api => api.getActiveRegions()),
-    import("./services/towns-service.js").then(api => api.getAllActiveTowns()),
-    import("./services/categories-service.js").then(api => api.getActiveCategories()),
-    import("./services/specialties-service.js").then(api => api.getAllActiveSpecialties())
-  ]);
-  const data = { regions, towns, categories, specialties };
-  applyDirectory(data);
+function cacheIndex(key, data) {
   try {
-    localStorage.setItem(cacheKey, JSON.stringify(data, ["regions","towns","categories","specialties","id","nameAr","nameEn","legacyKey","categoryId","regionId"]));
+    localStorage.setItem(key, JSON.stringify(data));
   } catch (error) {
     console.warn("Search cache write failed", error);
   }
 }
 
+function updateOfferings(rows) {
+  liveOfferingsLoaded = true;
+  providers = rows.filter(item => !isListingExpired(item));
+  cacheIndex(offeringsKey, providers);
+  if (directory) applyDirectory(directory);
+}
+
+async function watchIndex() {
+  const [{ db }, { doc, onSnapshot }] = await Promise.all([
+    import("./firebase.js"),
+    import("https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js")
+  ]);
+  const data = {};
+  const keys = ["regions", "towns", "categories", "specialties"];
+  const firstLoads = [...keys, "providers"].map(key => new Promise((resolve, reject) => {
+    onSnapshot(doc(db, "searchIndex", key), { includeMetadataChanges:true }, snapshot => {
+      if (snapshot.metadata.fromCache) return;
+      const rows = snapshot.data()?.rows;
+      if (!Array.isArray(rows)) {
+        reject(new Error("Missing search index: " + key));
+        return;
+      }
+      if (key === "providers") {
+        updateOfferings(rows);
+      } else {
+        data[key] = rows;
+        if (keys.every(name => data[name])) {
+          applyDirectory(data);
+          cacheIndex(cacheKey, data);
+        }
+      }
+      resolve();
+    }, reject);
+  }));
+  await Promise.all(firstLoads);
+}
+
 async function loadSearchData() {
   const local = loadLocalDirectory();
   loadLocalOfferings().catch(error => console.warn("Local offerings unavailable", error));
-  import("./services/providers-service.js?v=10.1.0")
-    .then(api => api.getAllActiveProviders())
-    .then(items => {
-      liveOfferingsLoaded = true;
-      providers = items.filter(item => item.providedItems?.length && item.specialtyIds?.length)
-        .map(item => ({
-          providedItems:item.providedItems, specialtyIds:item.specialtyIds,
-          categoryId:item.categoryId, listingExpiresAt:listingExpiryMs(item)
-        }));
-      if (directory) applyDirectory(directory);
-      try {
-        localStorage.setItem(offeringsKey, JSON.stringify(providers));
-      } catch (error) {
-        console.warn("Offering cache write failed", error);
-      }
-    })
-    .catch(error => console.warn("Product suggestions unavailable", error));
-  await Promise.allSettled([local, syncDirectory()]);
+  const live = watchIndex().catch(error => console.warn("Search index unavailable", error));
+  await Promise.allSettled([local, live]);
   if (!ready) {
     searchLoadFailed = true;
     status.textContent = language() === "en" ? "Search is temporarily unavailable. Browse the categories below." : "تعذّر تجهيز البحث حالياً. فيك تتصفّح الفئات تحت.";

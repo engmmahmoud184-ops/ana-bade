@@ -43,6 +43,9 @@ service cloud.firestore {
     match /categories/{id} { allow read: if resource.data.isActive == true || isAdmin(); allow write: if isAdmin(); }
     match /specialties/{id} { allow read: if resource.data.isActive == true || isAdmin(); allow write: if isAdmin(); }
     match /providers/{id} { allow read: if resource.data.isActive == true || isAdmin(); allow write: if isAdmin(); }
+    match /searchIndex/{id} {
+      allow get: if id in ['providers','regions','towns','categories','specialties'];
+    }
     match /publicStats/{id} {
       allow read: if id == 'main';
       allow create: if id == 'main'

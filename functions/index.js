@@ -4,6 +4,12 @@ const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 initializeApp();
+const searchIndex = require("./search-index");
+exports.indexProviders = searchIndex.watch("providers");
+exports.indexRegions = searchIndex.watch("regions");
+exports.indexTowns = searchIndex.watch("towns");
+exports.indexCategories = searchIndex.watch("categories");
+exports.indexSpecialties = searchIndex.watch("specialties");
 exports.shareProvider = require("./profile-sharing").shareProvider;
 
 exports.checkRegistrationDiscount = onCall({ maxInstances:5 }, async request => {
