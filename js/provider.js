@@ -216,7 +216,7 @@ if (!providerId) {
     const previewUrl = new URL("https://share.anabadde.com/p");
     previewUrl.searchParams.set("id", providerId);
     previewUrl.searchParams.set("v", "5");
-    const shareUrl = isProviderVisible(provider) && !isAdminPreview ? previewUrl.href : profileUrl.href;
+    const shareUrl = isProviderVisible(provider) ? previewUrl.href : profileUrl.href;
     let shareText = profileShareText(providerName);
     const metaDescription = document.querySelector('meta[name="description"]');
     metaDescription.content = shareText.split("\n")[0];
