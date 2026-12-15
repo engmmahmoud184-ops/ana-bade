@@ -4,6 +4,15 @@ import { isProviderVisible } from "../listing-term.js";
 
 let allActiveProvidersPromise;
 
+export async function getVisibleCategoryProviders(categoryId, specialtyId) {
+  const snapshot = await getDocs(query(collection(db, "providers"),
+    where("isActive", "==", true), where("categoryId", "==", categoryId)));
+  return snapshot.docs.map(item => ({ id:item.id, ...item.data() }))
+    .filter(provider => isProviderVisible(provider) &&
+      (!specialtyId || provider.specialtyIds?.includes(specialtyId)))
+    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar", { sensitivity:"base" }));
+}
+
 export async function getActiveProviders({ townIds, categoryId, specialtyId }) {
   const uniqueTownIds = [...new Set(townIds.filter(Boolean))];
   const snapshots = await Promise.all(uniqueTownIds.map(townId => getDocs(query(collection(db, "providers"), where("townId", "==", townId), where("isActive", "==", true)))));
