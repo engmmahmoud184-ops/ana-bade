@@ -81,3 +81,9 @@
 #voice-result button[hidden] { display:none; }
 #voice-result #voice-next { width:100%; background:#06573b; color:white; }
 #voice-result button:focus-visible { outline:3px solid #248a68; outline-offset:2px; }
+#voice-result[data-state="keyboard"] { max-height: 88dvh; padding: 1.3rem; }
+#voice-result[data-state="keyboard"] .voice-orb { display: none; }
+#voice-result[data-state="keyboard"] .voice-actions { margin-top: .8rem; }
+#voice-result[data-state="keyboard"] button:first-child { flex: 1; background:#06573b; color:white; }
+#voice-result[data-state="keyboard"] button:disabled { opacity:.55; }
+#voice-result input[hidden] { display:none; }

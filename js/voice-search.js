@@ -7,17 +7,9 @@ const transcript = document.querySelector("#voice-transcript");
 const english = window.AnaBadeI18n?.language() === "en";
 const text = (ar, en) => english ? en : ar;
 const idle = text("احكي شو بدّك", "Try voice search");
-const retry = text("ما سمعنا كلام واضح. جرّب مرّة تانية.", "No clear speech detected. Try again.");
-const denied = text("اسمح بالميكروفون من إعدادات الموقع أو اكتب طلبك.", "Allow microphone access in site settings or type your request.");
-const errors = {
-  "not-allowed": denied,
-  "service-not-allowed": text("التعرّف الصوتي غير متاح بهالمتصفح. جرّب الكتابة.", "Speech recognition unavailable. Try typing."),
-  "audio-capture": text("تعذّر تشغيل الميكروفون. تأكّد إنّه متّصل ومتاح.", "Check that your microphone is connected and available."),
-  "no-speech": retry,
-  network: text("تعذّر الاتصال بخدمة الصوت. جرّب مجدداً.", "Speech service unavailable. Try again."),
-  "language-not-supported": text("لغة الصوت غير مدعومة على هالجهاز.", "This device does not support the selected speech language.")
-};
 let active = null;
+let keyboardMode = !Recognition || !window.isSecureContext;
+let watchdog;
 
 const hint = document.querySelector("#voice-hint");
 const next = document.querySelector("#voice-next");
@@ -27,7 +19,7 @@ const type = document.querySelector("#voice-type");
 let missing = "";
 let known = "";
 let timer;
-let failures = 0;
+
 const dictated = document.createElement("input");
 dictated.type = "text";
 dictated.dir = "auto";
@@ -43,15 +35,30 @@ search.textContent = text("دوّر الآن", "Search now");
 search.hidden = true;
 next.before(search);
 
-function fallback(message) {
-  failures++;
-  promptUser(message);
-  hint.textContent = text("اضغط على الخانة واستعمل ميكروفون لوحة المفاتيح، ثم اضغط «دوّر الآن».", "Tap the field, use keyboard dictation, then tap Search now.");
+function fallback(partial = "") {
+  clearTimeout(watchdog);
+  active = null;
+  keyboardMode = true;
+  result.dataset.state = "keyboard";
+  status.textContent = partial ? text("تأكّد من طلبك", "Check your request")
+    : missing ? question() : text("شو بدّك ووين؟", "What do you need and where?");
+  transcript.textContent = known;
+  hint.textContent = text("اضغط على الخانة واستعمل ميكروفون الكيبورد أو اكتب طلبك، ثم اضغط «دوّر الآن».", "Tap the field, dictate with the keyboard mic or type, then tap Search now.");
+  dictated.placeholder = missing === "location" ? text("مثلاً، المرج", "e.g. Al Marj")
+    : missing === "service" ? text("مثلاً، طبيب أسنان", "e.g. dentist")
+    : text("بدي طبيب أسنان بالمرج", "I need a dentist in Al Marj");
+  dictated.setAttribute("aria-label", status.textContent);
   dictated.hidden = false;
-  dictated.value = "";
+  dictated.value = partial;
+  search.hidden = false;
+  search.disabled = !partial.trim();
+  next.hidden = arabic.hidden = type.hidden = true;
+  if (!result.open) result.showModal();
+  dictated.focus();
 }
 
 function processRequest(value) {
+  clearTimeout(watchdog);
   dictated.hidden = search.hidden = next.hidden = arabic.hidden = type.hidden = true;
   result.dataset.state = "processing";
   status.textContent = text("عم نحدّد طلبك…", "Matching your request…");
@@ -64,7 +71,7 @@ function processRequest(value) {
   document.dispatchEvent(new CustomEvent("voice-query", { detail:{text:value, missing, respond} }));
 }
 
-dictated.oninput = () => { search.hidden = !dictated.value.trim(); };
+dictated.oninput = () => { search.disabled = !dictated.value.trim(); };
 search.onclick = () => {
   if (!search.hidden && dictated.value.trim()) processRequest(dictated.value.trim());
 };
@@ -79,6 +86,7 @@ const question = () => missing === "location" ? text("بأي بلدة أو من�
   : text("قل مثلاً «بدي طبيب أسنان بالمرج»", "Try “I need a dentist in Al Marj”");
 
 function closeVoice() {
+  clearTimeout(watchdog);
   clearTimeout(timer);
   document.dispatchEvent(new Event("voice-cancel"));
   const session = active;
@@ -88,6 +96,11 @@ function closeVoice() {
 }
 
 function promptUser(message) {
+  if (keyboardMode) {
+    fallback();
+    status.textContent = message;
+    return;
+  }
   active = null;
   result.dataset.state = "prompt";
   status.textContent = message;
@@ -120,6 +133,7 @@ function respond(field, summary, submit) {
 
 function startListening(arabicPlace = false) {
   if (active) return;
+  if (keyboardMode) return fallback();
   dictated.hidden = search.hidden = arabic.hidden = next.hidden = type.hidden = true;
   result.dataset.state = "starting";
   transcript.textContent = known;
@@ -132,9 +146,9 @@ function startListening(arabicPlace = false) {
     let finalText = "";
     let partial = "";
     active = session;
-    session.lang = english && !arabicPlace ? "en-US" : failures % 2 ? "ar-SA" : "ar-LB";
+    session.lang = english && !arabicPlace ? "en-US" : "ar-LB";
     session.continuous = false;
-    session.interimResults = failures % 2 === 0;
+    session.interimResults = true;
     session.onstart = () => {
       if (active !== session) return;
       result.dataset.state = "listening";
@@ -154,32 +168,35 @@ function startListening(arabicPlace = false) {
         active = null;
         return processRequest(finalText);
       }
-      fallback(errors[event.error] || text("توقّف التعرّف على الصوت", "Speech recognition stopped") + " (" + event.error + ")");
-      if (partial) { dictated.value = partial; dictated.oninput(); }
+      fallback(partial);
     };
     session.onend = () => {
       if (active !== session) return;
       active = null;
       if (finalText) return processRequest(finalText);
-      if (!partial) return fallback(text("انتهى الاستماع من دون نصّ", "Listening ended without a transcript"));
-      fallback(text("تأكّد من الكلام قبل البحث", "Check the transcript before searching"));
-      dictated.value = partial;
-      dictated.oninput();
+      fallback(partial);
     };
+    watchdog = setTimeout(() => {
+      if (active !== session) return;
+      active = null;
+      session.abort();
+      if (finalText) processRequest(finalText);
+      else fallback(partial);
+    }, 15000);
     session.start();
   } catch (error) {
-    fallback(error.name === "NotAllowedError" ? denied : retry);
+    fallback();
   }
 }
 
-if (Recognition && window.isSecureContext && result.showModal) {
+if (result.showModal) {
   toggle.hidden = false;
   label.textContent = idle;
   cancel.textContent = text("إلغاء", "Cancel");
   type.textContent = text("كمّل كتابة", "Type instead");
   toggle.addEventListener("click", () => {
     missing = known = "";
-    failures = 0;
+
     startListening();
   });
   next.addEventListener("click", () => startListening());
