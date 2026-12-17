@@ -9,6 +9,9 @@ const text = (ar, en) => english ? en : ar;
 const idle = text("احكي شو بدّك", "Try voice search");
 let active = null;
 const canListen = Boolean(Recognition && window.isSecureContext);
+const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let cue = null;
 let keyboardMode = !canListen;
 let watchdog;
 
@@ -91,6 +94,10 @@ const question = () => missing === "location" ? text("بأي بلدة أو من�
 
 function closeVoice() {
   clearTimeout(watchdog);
+  if (cue) {
+    cue = null;
+    window.speechSynthesis.cancel();
+  }
   clearTimeout(timer);
   document.dispatchEvent(new Event("voice-cancel"));
   const session = active;
@@ -136,7 +143,7 @@ function respond(field, summary, submit) {
 }
 
 function startListening(arabicPlace = false) {
-  if (active) return;
+  if (active || cue) return;
   if (!canListen) return fallback();
   keyboardMode = false;
   clearTimeout(watchdog);
@@ -148,6 +155,31 @@ function startListening(arabicPlace = false) {
   status.textContent = text("عم نجهّز الميكروفون…", "Starting microphone…");
   if (!result.open) result.showModal();
   cancel.focus();
+  // WebKit 321436: prime iOS audio and allow recognition to end naturally.
+  if (appleMobile && window.speechSynthesis && window.SpeechSynthesisUtterance && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+    const prompt = new SpeechSynthesisUtterance(english && !arabicPlace ? "Go ahead" : "تفضّل");
+    prompt.lang = english && !arabicPlace ? "en-US" : "ar-SA";
+    cue = prompt;
+    const begin = () => {
+      if (cue !== prompt) return;
+      cue = null;
+      clearTimeout(watchdog);
+      beginRecognition(arabicPlace);
+    };
+    prompt.onend = prompt.onerror = begin;
+    watchdog = setTimeout(() => {
+      if (cue !== prompt) return;
+      prompt.onend = prompt.onerror = null;
+      window.speechSynthesis.cancel();
+      begin();
+    }, 3000);
+    try { window.speechSynthesis.speak(prompt); } catch { begin(); }
+    return;
+  }
+  beginRecognition(arabicPlace);
+}
+
+function beginRecognition(arabicPlace) {
   try {
     const session = new Recognition();
     let finalText = "";
@@ -172,6 +204,11 @@ function startListening(arabicPlace = false) {
     session.interimResults = true;
     session.onstart = () => {
       if (active !== session) return;
+      deadline(6500);
+      status.textContent = text("تفضّل، احكي طلبك", "Go ahead, say your request");
+    };
+    session.onspeechstart = () => {
+      if (active !== session || finalText) return;
       result.dataset.state = "listening";
       deadline(10000);
       status.textContent = text("عم بسمعك…", "Listening…");
@@ -185,13 +222,15 @@ function startListening(arabicPlace = false) {
       if (heard && entries.every(entry => entry.isFinal)) {
         finalText = heard;
         // Some sessions return a final transcript without ever firing end.
-        deadline(350);
-        try { session.stop(); } catch { /* The deadline still releases the session. */ }
+        deadline(appleMobile ? 2500 : 350);
+        if (!appleMobile) {
+          try { session.stop(); } catch { /* The deadline still releases the session. */ }
+        }
       } else if (heard && !finalText) {
         deadline(4500);
       }
     };
-    session.onerror = () => finishSession(true);
+    session.onerror = () => finishSession(!appleMobile);
     session.onend = () => finishSession();
     deadline(15000);
     session.start();
