@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>تجربة البحث الصوتي | ANA BADDE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#dff4e9,#f7f9f6 55%);min-height:100vh;color:#073829;font:17px/1.7 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:18px}header,footer{display:flex;align-items:center;justify-content:space-between}header img{width:72px;border-radius:18px}header span{font-size:14px;font-weight:bold;color:#116447}section{margin:20px 0;background:white;border-radius:26px;padding:clamp(18px,5vw,32px);box-shadow:0 12px 42px #0438270d;border:1px solid #d8e9df}h1{font-size:1.55rem;line-height:1.4;margin:0}p{margin:10px 0 16px}small,footer,p{color:#46665b;font-size:15px}button,input,select{width:100%;font:inherit;border-radius:14px;padding:12px;border:1px solid #b8d3c4;background:#f6fbf8;color:inherit}button{font-weight:bold;background:#086344;color:white;border:none;cursor:pointer;margin-top:10px;min-height:52px}button:disabled{opacity:.6}button:focus-visible,input:focus,select:focus{outline:3px solid #8dddc0}button.live{background:#b82437}label{font-weight:bold;display:block;margin:12px 0 5px}progress{width:100%;accent-color:#07814e}#state{margin-top:14px;font-weight:bold}a{color:#075d43}#note{display:block;margin-top:6px}#out{border-top:1px solid #dcebe4;margin-top:16px}footer{gap:12px;flex-wrap:wrap}
+</style>
+<main>
+<header><a href="/"><img src="assets/ana-badde-logo.webp" alt="ANA BADDE"></a><span>تجربة مستقلة · Whisper.cpp</span></header>
+<section>
+<h1>جرّب صوتك بالدليل</h1>
+<p>سجّل جملة قصيرة متل «بدي طبيب أسنان بمجدل عنجر». بيصير تحويل الصوت لنصّ على جهازك، وما منرفع التسجيل.</p>
+<div id="setup">
+<small>يفضّل Wi-Fi. أول تشغيل بيحتاج حوالي 37 ميغابايت. المتصفّح بيحاول يحفظ النموذج للمرّات الجاية.</small>
+<button id="load">جهّز البحث الصوتي</button>
+<progress id="bar" hidden max="32152673"></progress>
+</div>
+<div id="controls" hidden>
+<label for="lang">لغة الطلب</label>
+<select id="lang"><option value="ar">العربية</option><option value="en">English</option><option value="auto">تلقائي</option></select>
+<button id="record">ابدأ التسجيل</button>
+</div>
+<div role="status" id="state"></div><small id="note"></small>
+<div id="out" hidden>
+<label for="phrase">راجع طلبك قبل البحث</label>
+<input dir="auto" id="phrase" enterkeyhint="search" placeholder="بدي حلاق بالمرج">
+<button id="go">دوّر بالدليل</button>
+</div>
+</section>
+<footer><a href="/">الصفحة الرئيسية</a><span>مدة التسجيل حتى 8 ثوانٍ</span></footer>
+<form id="smart-search-form" hidden>
+<div class="smart-combobox"><input id="service-search"><div id="service-suggestions" hidden></div></div>
+<div class="smart-combobox"><input id="location-search"><div id="location-suggestions" hidden></div></div>
+<span id="smart-search-status"></span><button id="smart-search-submit">بحث</button></form>
+</main>
+<script type="module" src="js/smart-search.js?v=10.6"></script>
+<script type="module" src="voice-lab/app.js"></script>
+</html>
