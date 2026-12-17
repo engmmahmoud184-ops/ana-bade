@@ -1,4 +1,5 @@
 import { normalizeSearch } from "./ui.js";
+import { phrasesFor } from "./service-phrases.js?v=1";
 import { isListingExpired } from "./listing-term.js";
 
 const form = document.querySelector("#smart-search-form");
@@ -84,6 +85,7 @@ let selectedLocation = null;
 let regionById = new Map();
 let categoryById = new Map();
 let ready = false;
+let pendingVoice = "";
 let searchLoadFailed = false;
 
 function language() {
@@ -115,9 +117,24 @@ function latinLocationKeys(value) {
   return [compact, withoutArticle];
 }
 
+const phraseCache = new WeakMap();
+function serviceKeys(item) {
+  if (!phraseCache.has(item)) {
+    const labels = item.type === "specialty" ? [item.nameAr, item.nameEn, ...phrasesFor(item.id)] : [item.searchTerm];
+    phraseCache.set(item, labels.filter(Boolean).map(serviceKey));
+  }
+  return phraseCache.get(item);
+}
+
 function matchScore(item, query) {
-  const needle = searchable(query);
+  const leaf = item.type === "specialty" || item.type === "provided-item";
+  const needle = leaf ? serviceKey(query) : searchable(query);
   if (!needle) return item.defaultRank ?? 10;
+  if (leaf) {
+    const keys = serviceKeys(item);
+    if (keys.includes(needle)) return item.type === "specialty" ? 155 : 150;
+    if (keys.some(key => key.startsWith(needle))) return 105;
+  }
   if (item.type === "town" || item.type === "region") {
     const typedName = normalizeSearch(query);
     const names = [item.nameAr, item.nameEn].filter(Boolean).map(normalizeSearch);
@@ -301,6 +318,7 @@ function bindCombobox(input, list, kind) {
   panel.append(mobileSuggestionsHeader(input, list, kind), input, list);
   input.addEventListener("focus", () => refresh(input, list, kind));
   input.addEventListener("input", () => {
+    pendingVoice = "";
     input.classList.remove("has-selection");
     if (kind === "service") selectedService = null; else selectedLocation = null;
     refresh(input, list, kind);
@@ -440,6 +458,7 @@ function applyDirectory(data) {
   if (selectedService) selectedService = serviceItems.find(item => item.type === selectedService.type && item.id === selectedService.id) || null;
   if (selectedLocation) selectedLocation = locationItems.find(item => item.type === selectedLocation.type && item.id === selectedLocation.id) || null;
   refreshOpenLists();
+  if (pendingVoice) runVoiceSearch(pendingVoice);
 }
 
 async function loadLocalDirectory() {
@@ -513,6 +532,118 @@ async function loadSearchData() {
   }
 }
 
+function voicePlaceKey(value) {
+  return searchable(value).replace(/\s/g, "");
+}
+
+const spokenPlaces = {
+  "albekaa__al-marj": ["marj", "marje", "marj bekaa", "marge"],
+  "albekaa__majdal-aanjar": ["مجد عنجر", "majdal anjar", "majdel aanjar", "majdal anjer", "majdal عنجر", "مجدل anjar"],
+  "albekaa__barelyas": ["bar elias", "bar elyas", "bar ilyas", "barr elias"],
+  "albekaa__chtoura": ["shtoura", "shtura", "chtura"],
+  "albekaa__zahle": ["zahleh", "zahla", "zahlé"],
+  "mount-lebanon__aalay": ["aley", "alay", "aaley"],
+  "north-lebanon__tripoli": ["trablos", "trablus", "tarablus"],
+  "south-lebanon__saida": ["sayda", "sidon"],
+  "south-lebanon__sour-tyre": ["sour", "sur", "tyre"],
+  "kesrouane__jbeil": ["jbayl", "byblos", "jbeil"],
+  beirut: ["bayrut", "beyrouth", "bayrout", "beyrut"],
+  albekaa: ["bekaa", "beqaa", "bikaa", "bekah"]
+};
+
+function spokenLatin(value) {
+  return value.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()
+    .replace(/\b(?:al|el)[ -]+/g, "").replace(/[^a-z]/g, "")
+    .replace(/aa/g, "a").replace(/ou/g, "u").replace(/eh$/, "e");
+}
+
+let voiceIndex;
+function voicePlaces() {
+  if (voiceIndex?.source === locationItems) return voiceIndex;
+  const exact = new Map(), latin = new Map();
+  function add(map, key, item) {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(item);
+  }
+  for (const item of locationItems) {
+    const names = [item.nameAr, item.nameEn, item.legacyKey, item.nameAr?.split(/[a-z(]/i)[0], ...(spokenPlaces[item.id] || [])];
+    for (const name of names.filter(Boolean)) {
+      add(exact, voicePlaceKey(name), item);
+      if (/^[a-z -]+$/i.test(name)) add(latin, spokenLatin(name), item);
+    }
+  }
+  return voiceIndex = {source:locationItems, exact, latin};
+}
+
+function splitVoiceQuery(text) {
+  const words = normalizeSearch(text.replace(/[À-ž]/g, c => c.normalize("NFD")[0])).replace(/[^a-z0-9\u0621-\u064a ]+/g, " ")
+    .trim().replace(/\s+/g, " ")
+    .replace(/^(?:انا بدي|بدي|وين بلاقي|وين في|i need|i want|find me|find) +/, "")
+    .replace(/^(?:a|an) /, "").split(" ");
+  const {exact, latin} = voicePlaces();
+  for (let i = Math.max(0, words.length - 7); i < words.length; i++) {
+    const suffix = words.slice(i).join(" ");
+    const variants = [suffix, suffix.replace(/^(?:في |in |ب\s*)/, "")];
+    for (const variant of variants) {
+      const matches = exact.get(voicePlaceKey(variant)) || (/^[a-z ]+$/.test(variant) && latin.get(spokenLatin(variant)));
+      if (!matches) continue;
+      const service = words.slice(0, i).join(" ").replace(/(?:^| )(في|ب|in)$/, "");
+      return { service, place:variant, location:matches.size === 1 ? [...matches][0] : null };
+    }
+  }
+  const [service, place = ""] = words.join(" ").split(/ (?:في|ب|in) /);
+  return { service, place, location:null };
+}
+
+function serviceKey(value) {
+  return searchable(String(value || "").normalize("NFC").replace(/[ـ\u064b-\u065f]/g, "").replace(/ٱ/g, "ا"))
+    .split(" ").map(word => {
+      if (/^ان[جك]ليزي[هة]?$/.test(word)) return "انكليزي";
+      if (word === "استاد") return "استاذ";
+      return word.replace(/ؤ/g, "و").replace(/ئ/g, "ي");
+    }).join(" ");
+}
+
+function voiceService(query) {
+  const phrase = serviceKey(query);
+  if (!phrase) return null;
+  if (["دكتور","طبيب","حكيم","استاذ","مدرس","معلم","دكتوره","طبيبه","استاذه"].includes(phrase)) return null;
+  const matches = suggestionsFor("service", query).filter(item => item.type !== "category" && matchScore(item, query) >= 65);
+  if (!matches.length && ["همبرغر", "همبرجر", "hamburger"].includes(phrase)) {
+    const restaurant = serviceItems.find(item => item.type === "specialty" && item.id === "restaurant");
+    if (restaurant) return { ...restaurant, type:"provided-item", specialtyId:restaurant.id, name:query, searchTerm:query };
+  }
+  if (!matches.length) return null;
+  if (matches.length > 1 && matchScore(matches[0], query) === matchScore(matches[1], query)) return null;
+  return matches[0];
+}
+
+function runVoiceSearch(request) {
+  pendingVoice = ready ? "" : request;
+  if (!ready) return;
+  const {text, missing, respond} = request;
+  const parsed = splitVoiceQuery(text);
+  if (missing !== "location" || (parsed.location && parsed.service)) selectedService = voiceService(parsed.service);
+  if (missing !== "service" || parsed.location) selectedLocation = parsed.location;
+  serviceInput.value = selectedService ? itemName(selectedService) : parsed.service;
+  locationInput.value = selectedLocation ? itemName(selectedLocation) : parsed.place;
+  serviceInput.classList.toggle("has-selection", Boolean(selectedService));
+  locationInput.classList.toggle("has-selection", Boolean(selectedLocation));
+  if (selectedService && selectedLocation) {
+    respond("", serviceInput.value + " · " + locationInput.value, () => form.requestSubmit());
+    return;
+  }
+  const en = language() === "en";
+  status.textContent = !selectedService
+    ? (en ? "Choose the service." : "حدّد الخدمة المطلوبة.")
+    : (en ? "Choose the town or region." : "حدّد البلدة أو المنطقة.");
+  respond(selectedService ? "location" : selectedLocation ? "service" : "",
+    selectedService ? serviceInput.value : selectedLocation ? locationInput.value : text);
+}
+
+document.addEventListener("voice-cancel", () => { pendingVoice = ""; });
+document.addEventListener("voice-query", event => runVoiceSearch(event.detail));
 bindCombobox(serviceInput, serviceList, "service");
 bindCombobox(locationInput, locationList, "location");
 submitButton.disabled = true;
