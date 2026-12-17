@@ -8,7 +8,8 @@ const english = window.AnaBadeI18n?.language() === "en";
 const text = (ar, en) => english ? en : ar;
 const idle = text("احكي شو بدّك", "Try voice search");
 let active = null;
-let keyboardMode = !Recognition || !window.isSecureContext;
+const canListen = Boolean(Recognition && window.isSecureContext);
+let keyboardMode = !canListen;
 let watchdog;
 
 const hint = document.querySelector("#voice-hint");
@@ -53,6 +54,9 @@ function fallback(partial = "") {
   search.hidden = false;
   search.disabled = !partial.trim();
   next.hidden = arabic.hidden = type.hidden = true;
+  next.hidden = !canListen;
+  next.textContent = text("جرّب الصوت من جديد", "Retry microphone");
+  arabic.hidden = !canListen || !english || missing !== "location";
   if (!result.open) result.showModal();
   dictated.focus();
 }
@@ -133,7 +137,10 @@ function respond(field, summary, submit) {
 
 function startListening(arabicPlace = false) {
   if (active) return;
-  if (keyboardMode) return fallback();
+  if (!canListen) return fallback();
+  keyboardMode = false;
+  clearTimeout(watchdog);
+  dictated.blur();
   dictated.hidden = search.hidden = arabic.hidden = next.hidden = type.hidden = true;
   result.dataset.state = "starting";
   transcript.textContent = known;
@@ -146,12 +153,27 @@ function startListening(arabicPlace = false) {
     let finalText = "";
     let partial = "";
     active = session;
+    function finishSession(abort = false) {
+      if (active !== session) return;
+      active = null;
+      clearTimeout(watchdog);
+      if (abort) {
+        try { session.abort(); } catch { /* Already closed by the browser. */ }
+      }
+      if (finalText) processRequest(finalText);
+      else fallback(partial);
+    }
+    function deadline(ms) {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => finishSession(true), ms);
+    }
     session.lang = english && !arabicPlace ? "en-US" : "ar-LB";
     session.continuous = false;
     session.interimResults = true;
     session.onstart = () => {
       if (active !== session) return;
       result.dataset.state = "listening";
+      deadline(10000);
       status.textContent = text("عم بسمعك…", "Listening…");
     };
     session.onresult = event => {
@@ -160,29 +182,18 @@ function startListening(arabicPlace = false) {
       const heard = entries.map(entry => entry[0].transcript.trim()).join(" ").trim();
       transcript.textContent = [known, heard].filter(Boolean).join(" · ");
       if (heard) partial = heard;
-      if (heard && entries.every(entry => entry.isFinal)) finalText = heard;
-    };
-    session.onerror = event => {
-      if (active !== session) return;
-      if (finalText && event.error === "no-speech") {
-        active = null;
-        return processRequest(finalText);
+      if (heard && entries.every(entry => entry.isFinal)) {
+        finalText = heard;
+        // Some sessions return a final transcript without ever firing end.
+        deadline(350);
+        try { session.stop(); } catch { /* The deadline still releases the session. */ }
+      } else if (heard && !finalText) {
+        deadline(4500);
       }
-      fallback(partial);
     };
-    session.onend = () => {
-      if (active !== session) return;
-      active = null;
-      if (finalText) return processRequest(finalText);
-      fallback(partial);
-    };
-    watchdog = setTimeout(() => {
-      if (active !== session) return;
-      active = null;
-      session.abort();
-      if (finalText) processRequest(finalText);
-      else fallback(partial);
-    }, 15000);
+    session.onerror = () => finishSession(true);
+    session.onend = () => finishSession();
+    deadline(15000);
     session.start();
   } catch (error) {
     fallback();
