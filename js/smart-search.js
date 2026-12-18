@@ -283,7 +283,7 @@ function choose(input, list, item, kind) {
 
 function suggestionsFor(kind, query) {
   if (kind === "location") {
-    const options = voicePlaces().shared.get(voicePlaceKey(query));
+    const options = townMatches(query);
     if (options) return [...options];
   }
   if (kind === "service" && providers.some(item => isListingExpired(item))) {
@@ -360,7 +360,7 @@ function resolveTyped(kind) {
   const current = kind === "service" ? selectedService : selectedLocation;
   if (current) return current;
   if (kind === "location") {
-    const options = voicePlaces().shared.get(voicePlaceKey(input.value));
+    const options = townMatches(input.value);
     if (options) return options.size === 1 ? [...options][0] : null;
   }
   const matches = suggestionsFor(kind, input.value);
@@ -558,7 +558,40 @@ function locationLabel(item) {
   if (!base || !voicePlaces().shared.has(voicePlaceKey(base))) return itemName(item);
   return [base, district(item) || item.meta].filter(Boolean).join(" · ");
 }
-const townVariants = { "كفريا": ["كفريه","كفرايا","كفر يا","kefraya","kafraiya","kafraya","kufraya"] };
+const townVariants = { "كفريا": ["كفريه","kefraya","kafraiya","kafraya","kufraya"] };
+
+// Restrict sound changes to town names. Never rewrite the service or the
+// displayed spelling. Preserve short names and all exact directory matches.
+function townSoundKey(key) {
+  if (key.length < 4 || !/^[ء-ي]+$/.test(key)) return "";
+  return key.replace(/ا(?=يا$)/, "").replace(/[يه]$/, "ي");
+}
+
+function townMatches(value) {
+  const key = voicePlaceKey(value);
+  const {exact, shared, sounds} = voicePlaces();
+  if (shared.has(key)) return shared.get(key);
+  if (exact.has(key)) return null;
+  const simple = sounds.get(townSoundKey(key));
+  if (simple) return simple;
+  // Apply the same rule before a district or region, e.g. كفرايا بالبقاع.
+  const words = value.trim().split(/\s+/);
+  for (let i = words.length - 1; i > 0; i--) {
+    const prefix = voicePlaceKey(words.slice(0, i).join(" "));
+    const group = exact.get(prefix) || sounds.get(townSoundKey(prefix));
+    if (!group) continue;
+    const area = words.slice(i).join(" ");
+    const areaKey = voicePlaceKey(area);
+    const matches = new Set();
+    for (const item of group) {
+      if (item.type !== "town") continue;
+      if (qualifiers(item).some(name => ["", "ب", "في ", "in ", "بقضاء ", "قضاء "]
+        .some(link => voicePlaceKey(link + name) === areaKey))) matches.add(item);
+    }
+    if (matches.size) return matches;
+  }
+  return null;
+}
 function qualifiers(item) {
   const region = regionById.get(item.regionId);
   return [district(item),region?.nameAr,region?.nameEn,
@@ -606,10 +639,11 @@ function voicePlaces() {
       if (/^[a-z -]+$/i.test(name)) add(latin, spokenLatin(name), item);
     }
   }
-  const shared = new Map();
+  const shared = new Map(), sounds = new Map();
   for (const item of locationItems) {
     if (item.type !== "town") continue;
     const base = townBase(item);
+    add(sounds, townSoundKey(voicePlaceKey(base)), item);
     const group = exact.get(voicePlaceKey(base));
     if (!base || !group || group.size < 2) continue;
     for (const name of [base, ...(townVariants[base] || [])]) {
@@ -621,7 +655,7 @@ function voicePlaces() {
       }
     }
   }
-  return voiceIndex = {source:locationItems, exact, latin, shared};
+  return voiceIndex = {source:locationItems, exact, latin, shared, sounds};
 }
 
 // Only strip conversational words at phrase boundaries.
@@ -644,6 +678,16 @@ function splitVoiceQuery(text) {
     }
     return matches;
   }
+  function matchPlace(phrase) {
+    const variants = [...new Set([phrase, phrase.replace(/^(?:في |in |ب\s*)/, "")])];
+    for (const find of [lookup, townMatches]) {
+      for (const place of variants) {
+        const matches = find(place);
+        if (matches) return {place, matches, location:matches.size === 1 ? [...matches][0] : null};
+      }
+    }
+    return null;
+  }
   const words = cleanRequest(normalized).split(" ");
   // Match compound place names before shorter ones, including a leading ب.
   for (let end = Math.min(7, words.length - 1); end > 0; end--) {
@@ -653,25 +697,19 @@ function splitVoiceQuery(text) {
     // بيصور can mean "takes photos" or "in Baysour". Require a request
     // marker or a recognized service after an unmarked location.
     if (service === rest && !/^(بال|ب |in )/.test(start) && !specialtiesByAction.has(serviceKey(rest))) continue;
-    for (const place of [start, start.replace(/^(?:في |in |ب\s*)/, "")]) {
-      const matches = lookup(place);
-      if (matches && service) {
-        return {service, place, matches, location:matches.size === 1 ? [...matches][0] : null};
-      }
-    }
+    const match = matchPlace(start);
+    if (match && service) return {service, ...match};
   }
   for (let i = Math.max(0, words.length - 7); i < words.length; i++) {
     const suffix = words.slice(i).join(" ");
-    const variants = [suffix, suffix.replace(/^(?:في |in |ب\s*)/, "")];
-    for (const variant of variants) {
-      const matches = lookup(variant);
-      if (!matches) continue;
-      const service = words.slice(0, i).join(" ").replace(/(?:^| )(في|ب|in)$/, "");
-      return { service:cleanRequest(service), place:variant, matches, location:matches.size === 1 ? [...matches][0] : null };
-    }
+    const match = matchPlace(suffix);
+    if (!match) continue;
+    const service = words.slice(0, i).join(" ").replace(/(?:^| )(في|ب|in)$/, "");
+    return {service:cleanRequest(service), ...match};
   }
   const [service, place = ""] = words.join(" ").split(/ (?:في|ب|in) /);
   return { service, place, location:null };
+
 }
 
 function serviceKey(value) {
