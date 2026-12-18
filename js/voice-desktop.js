@@ -7,16 +7,6 @@ const transcript = document.querySelector("#voice-transcript");
 const english = window.AnaBadeI18n?.language() === "en";
 const text = (ar, en) => english ? en : ar;
 const idle = text("احكي شو بدّك", "Try voice search");
-const retry = text("ما سمعنا كلام واضح. جرّب مرّة تانية.", "No clear speech detected. Try again.");
-const denied = text("اسمح بالميكروفون من إعدادات الموقع أو اكتب طلبك.", "Allow microphone access in site settings or type your request.");
-const errors = {
-  "not-allowed": denied,
-  "service-not-allowed": text("التعرّف الصوتي غير متاح بهالمتصفح. جرّب الكتابة.", "Speech recognition unavailable. Try typing."),
-  "audio-capture": text("تعذّر تشغيل الميكروفون. تأكّد إنّه متّصل ومتاح.", "Check that your microphone is connected and available."),
-  "no-speech": retry,
-  network: text("تعذّر الاتصال بخدمة الصوت. جرّب مجدداً.", "Speech service unavailable. Try again."),
-  "language-not-supported": text("لغة الصوت غير مدعومة على هالجهاز.", "This device does not support the selected speech language.")
-};
 let active = null;
 
 const hint = document.querySelector("#voice-hint");
@@ -53,6 +43,22 @@ function closeVoice() {
   active = null;
   result.close();
   session?.abort();
+}
+
+function offerManualSearch() {
+  releaseAudio();
+  active = null;
+  result.dataset.state = "manual";
+  status.textContent = text("تعذّر الاستماع", "Voice search unavailable");
+  transcript.textContent = known;
+  hint.textContent = missing === "location"
+    ? text("كمّل البحث على الصفحة الرئيسية واختار البلدة أو المنطقة.", "Choose the town or region on the home page.")
+    : missing === "service"
+      ? text("كمّل البحث على الصفحة الرئيسية واختار الخدمة.", "Choose the service on the home page.")
+      : text("استخدم البحث بالصفحة الرئيسية. اكتب الخدمة واختار البلدة أو المنطقة.", "Use the search on the home page. Enter a service and choose a town or region.");
+  next.hidden = arabic.hidden = true;
+  type.hidden = false;
+  type.focus();
 }
 
 function promptUser(message) {
@@ -101,12 +107,12 @@ async function startListening(arabicPlace = false) {
     try {
       ctx = new AudioEngine();
       audioContext = ctx;
-      deadline = setTimeout(() => promptUser(retry), 5000);
+      deadline = setTimeout(() => offerManualSearch(), 5000);
       await ctx.resume();
       if (ctx !== audioContext) return;
       clearTimeout(deadline);
     } catch {
-      if (!ctx || ctx === audioContext) promptUser(retry);
+      if (!ctx || ctx === audioContext) offerManualSearch();
       return;
     }
   }
@@ -118,7 +124,6 @@ async function startListening(arabicPlace = false) {
     session.continuous = false;
     session.interimResults = true;
     function armTimeout(ms) {
-      if (!iphoneSafari && !androidChrome) return;
       clearTimeout(deadline);
       deadline = setTimeout(() => {
         if (active !== session) return;
@@ -128,7 +133,7 @@ async function startListening(arabicPlace = false) {
     }
     session.onstart = () => {
       if (active !== session) return;
-      armTimeout(6500);
+      armTimeout(iphoneSafari || androidChrome ? 6500 : 12000);
       if (iphoneSafari) {
         status.textContent = text("تفضّل، احكي طلبك", "Go ahead, say your request");
         return;
@@ -137,7 +142,7 @@ async function startListening(arabicPlace = false) {
       status.textContent = text("عم بسمعك…", "Listening…");
     };
     session.onspeechstart = () => {
-      if ((!iphoneSafari && !androidChrome) || active !== session || finalText) return;
+      if (active !== session || finalText) return;
       armTimeout(10000);
       result.dataset.state = "listening";
       status.textContent = text("عم بسمعك…", "Listening…");
@@ -150,14 +155,14 @@ async function startListening(arabicPlace = false) {
       finalText = entries.every(entry => entry.isFinal) ? heard : "";
       if (heard) armTimeout(finalText ? 2500 : 4500);
     };
-    session.onerror = event => {
-      if (active === session) promptUser(errors[event.error] || retry);
+    session.onerror = () => {
+      if (active === session) offerManualSearch();
     };
     session.onend = () => {
       if (active !== session) return;
       releaseAudio();
       active = null;
-      if (!finalText) return promptUser(retry);
+      if (!finalText) return offerManualSearch();
       result.dataset.state = "processing";
       status.textContent = text("عم نحدّد طلبك…", "Matching your request…");
       timer = setTimeout(() => {
@@ -169,7 +174,7 @@ async function startListening(arabicPlace = false) {
     armTimeout(15000);
     session.start();
   } catch (error) {
-    promptUser(error.name === "NotAllowedError" ? denied : retry);
+    offerManualSearch();
   }
 }
 
@@ -180,7 +185,7 @@ if ((!mobileDevice || androidChrome || (iphoneSafari && AudioEngine)) && Recogni
   toggle.hidden = false;
   label.textContent = idle;
   cancel.textContent = text("إلغاء", "Cancel");
-  type.textContent = text("كمّل كتابة", "Type instead");
+  type.textContent = text("كمّل بالكتابة", "Type instead");
   toggle.addEventListener("click", () => {
     missing = known = "";
     startListening();
