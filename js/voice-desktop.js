@@ -167,7 +167,7 @@ async function startListening(arabicPlace = false) {
       status.textContent = text("عم نحدّد طلبك…", "Matching your request…");
       timer = setTimeout(() => {
         document.dispatchEvent(new Event("voice-cancel"));
-        promptUser(text("تأخّر تحميل الدليل. جرّب مجدداً.", "Directory loading slowly. Try again."));
+        promptUser(text("ما قدرنا نكمّل البحث. جرّب من جديد أو كمّل بالكتابة.", "Search timed out. Try again or continue typing."));
       }, 8000);
       document.dispatchEvent(new CustomEvent("voice-query", { detail:{text:finalText, missing, respond} }));
     };

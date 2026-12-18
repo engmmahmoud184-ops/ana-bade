@@ -690,6 +690,15 @@ function voicePlaces() {
     if (item.type !== "town") continue;
     const base = townBase(item);
     add(sounds, townSoundKey(voicePlaceKey(base)), item);
+    // A short first word may be dictated with a long vowel (جب → جيب).
+    // Require the rest of the compound name, and keep collisions for askTown.
+    const short = base.match(/^([ء-ي])([ء-ي])\s+(.+)$/);
+    if (short) {
+      for (const vowel of ["ي","و"]) {
+        const spoken = short[1] + vowel + short[2] + " " + short[3];
+        add(sounds, townSoundKey(voicePlaceKey(spoken)), item);
+      }
+    }
     const group = exact.get(voicePlaceKey(base));
     if (!base || !group || group.size < 2) continue;
     for (const name of [base, ...(townVariants[base] || [])]) {
@@ -754,6 +763,14 @@ function splitVoiceQuery(text) {
     return {service:cleanRequest(service), ...match};
   }
   const [service, place = ""] = words.join(" ").split(/ (?:في|ب|in) /);
+  // Keep a recognized service even when an attached ب precedes an unknown town.
+  if (!place && words.length > 1 && !voiceService(service)) {
+    for (let i = words.length - 1; i > 0; i--) {
+      if (!/^ب[ء-ي]/.test(words[i])) continue;
+      const prefix = words.slice(0,i).join(" ");
+      if (voiceService(prefix)) return {service:prefix, place:words.slice(i).join(" ").slice(1), location:null};
+    }
+  }
   return { service, place, location:null };
 
 }
@@ -849,10 +866,10 @@ function runVoiceSearch(request) {
     serviceInput.value = selectedService ? itemName(selectedService) : parsed.service;
     return askTown([...parsed.matches], respond);
   }
-  finishVoiceSearch(parsed, respond);
+  finishVoiceSearch(parsed, respond, text);
 }
 
-function finishVoiceSearch(parsed, respond) {
+function finishVoiceSearch(parsed, respond, transcript = "") {
   serviceInput.value = selectedService ? itemName(selectedService) : parsed.service;
   locationInput.value = selectedLocation ? locationLabel(selectedLocation) : parsed.place;
   serviceInput.classList.toggle("has-selection", Boolean(selectedService));
@@ -866,7 +883,7 @@ function finishVoiceSearch(parsed, respond) {
     ? (en ? "Choose the service." : "حدّد الخدمة المطلوبة.")
     : (en ? "Choose the town or region." : "حدّد البلدة أو المنطقة.");
   respond(selectedService ? "location" : selectedLocation ? "service" : "",
-    selectedService ? serviceInput.value : selectedLocation ? locationInput.value : text);
+    selectedService ? serviceInput.value : selectedLocation ? locationInput.value : transcript);
 }
 
 document.addEventListener("voice-cancel", () => { pendingVoice = ""; awaitingTowns = []; });
