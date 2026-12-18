@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>تجربة البحث الصوتي | ANA BADDE</title>
+<link rel="stylesheet" href="css/voice-search.css?v=4">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f8f5;color:#073c2e;font:17px/1.65 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:18px}
+a{color:#075d43;font-weight:700}
+h1{font-size:1.6rem;margin:20px 0 0}
+h2{font-size:1.3rem;margin:0}
+section,aside{margin:16px auto;padding:20px;border:1px solid #d5e8de;border-radius:22px;background:white}
+p{font-size:15px;color:#446159}
+input,.smart-search-submit,.smart-suggestions button,.search-examples button{background:#f5faf7;color:inherit;width:100%;font:inherit;border:1px solid #c8dfd3;padding:10px;border-radius:12px;margin:5px 0}
+.smart-search-submit{color:white;background:#08573c;font-weight:bold}
+.smart-suggestions{list-style:none;padding:0;max-height:40vh;overflow:auto}
+.smart-suggestions span,.smart-suggestions small{display:block}
+label{display:block;font-weight:bold;margin-top:8px}
+strong{margin-inline-end:6px}
+</style>
+</head>
+<body><main>
+<a href="/">العودة إلى ANA BADDE</a>
+<h1>تجربة البحث الصوتي</h1>
+<p>جرّب ميكروفون المتصفّح وقل «بدي حلاق بالمرج». كرّر البحث بعد الرجوع من النتائج.</p>
+<section class="smart-search" aria-labelledby="smart-search-title">
+      <div class="smart-search-copy">
+        <div class="voice-heading">
+          <h2 id="smart-search-title">شو بدّك اليوم؟</h2>
+          <button type="button" id="voice-toggle" aria-controls="voice-result" hidden>
+            <span class="voice-mic" aria-hidden="true"></span><span id="voice-label"></span>
+          </button>
+        </div>
+        <dialog id="voice-result" aria-labelledby="voice-status" aria-describedby="voice-hint">
+          <div class="voice-orb" aria-hidden="true"><span class="voice-mic"></span></div>
+          <span id="voice-status" role="status"></span>
+          <strong id="voice-transcript" dir="auto"></strong>
+          <div id="voice-hint"></div>
+          <div class="voice-actions">
+            <button type="button" id="voice-next" hidden></button>
+            <button type="button" id="voice-arabic" lang="ar" dir="rtl" hidden>احكي اسم المنطقة بالعربي</button>
+            <button type="button" id="voice-type" hidden></button>
+            <button type="button" id="voice-cancel" autofocus></button>
+          </div>
+        </dialog>
+        <p>اكتب مهنة أو اختصاص وحدّد وين بدّك ياه.</p>
+      </div>
+      <form id="smart-search-form" class="smart-search-form" novalidate>
+        <div class="search-sentence">
+          <div class="smart-combobox">
+            <label class="search-field-label search-field-service" for="service-search"><strong class="search-label-prefix">(أنا بدي)</strong><span>الخدمة أو الاختصاص</span></label>
+            <input id="service-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="service-suggestions" autocomplete="off" placeholder="مطعم، أستاذ رياضيات أو محل لابتوبات">
+            <ul id="service-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
+          </div>
+          <div class="smart-combobox">
+            <label class="search-field-label search-field-location" for="location-search"><strong class="search-label-prefix">(بـ)</strong><span>المنطقة أو البلدة</span></label>
+            <input id="location-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-suggestions" autocomplete="off" placeholder="المرج، زحلة أو بيروت">
+            <ul id="location-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
+          </div>
+          <button id="smart-search-submit" class="smart-search-submit" type="submit" disabled>دَوّر الآن <span aria-hidden="true">←</span></button>
+        </div>
+        <p id="smart-search-status" class="smart-search-status" role="status">عم نجهّز دليل البحث…</p>
+        <div id="search-examples" class="search-examples" aria-label="أمثلة بحث سريعة" aria-live="polite"></div>
+      </form>
+    </section>
+<aside><a href="voice-lab.html">جرّب Whisper على جهازك</a>
+<p>طريقة ثانية لتحويل الصوت إلى نص. التنزيل الأول حوالي 37 ميغابايت عند الضغط على زرّ التجهيز.</p></aside>
+</main>
+<script type="module" src="js/smart-search.js?v=10.6"></script>
+<script type="module" src="js/voice-search.js?v=8"></script>
+</body></html>
