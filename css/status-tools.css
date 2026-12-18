@@ -1,0 +1,15 @@
+.status-tools {
+  grid-column:1/-1; min-width:0; display:flex; gap:.5rem; flex-wrap:wrap;
+  border-top:1px solid #dcebe3; padding-top:.75rem; margin-top:.5rem;
+}
+.status-tools button {
+  flex:1 1 8rem; min-height:44px; cursor:pointer; padding:.55rem .75rem;
+  font:inherit; font-weight:700; font-size:.86rem; border-radius:.75rem;
+  color:#07533c; background:#effaf4; border:1px solid #bddfcd;
+}
+.status-tools button:first-child { background:#086344; color:white; border-color:#086344; flex-grow:2; }
+.status-tools button:focus-visible { outline:3px solid #39aa79; outline-offset:2px; }
+.status-tools small,.status-tools a { width:100%; text-align:center; color:#07533c; }
+.status-tools small:empty,.status-tools [hidden] { display:none; }
+.status-tools img { width:100%; max-width:22rem; height:auto; border-radius:1rem; display:block; margin:auto; }
+.status-tools input { display:block; box-sizing:border-box; width:100%; font-size:16px; }

@@ -6,6 +6,7 @@ import { getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/fireba
 import { prepareBusinessImage } from "./prepare-business-image.js";
 import { getAllCategoriesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllSpecialtiesAdmin, getAllTownsAdmin, renewProviderListingAdmin, updateProviderAdmin } from "./services/admin-data-service.js?v=10.1.2";
 import { isListingExpired, isProviderVisible, listingExpiryMs, renewedListingExpiry } from "./listing-term.js";
+import { statusTools } from "./status-tools.js";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -144,6 +145,7 @@ function renderProviders() {
       actionButton(item.isActive ? "تعطيل" : "تفعيل", `${item.isActive ? "danger-button" : "secondary-button"} wide-action`, () => toggleProvider(item, "isActive"))
     );
     card.append(head, meta, actions);
+    if (isProviderVisible(item)) card.append(statusTools(item.id, item.name));
     grid.append(card);
   });
 }

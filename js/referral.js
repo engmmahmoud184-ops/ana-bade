@@ -2,6 +2,8 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https:/
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
+import { isProviderVisible } from "./listing-term.js";
+import { statusTools } from "./status-tools.js";
 import { isReferralPayoutPaid } from "./services/referral-payouts-service.js?v=10.1.3";
 
 const $ = selector => document.querySelector(selector);
@@ -10,6 +12,23 @@ const money = value => (Number(value) || 0).toLocaleString("en-US", { minimumFra
 let account = null;
 let registrations = [];
 let payouts = [];
+const published = new Map();
+
+async function addStatusTools(row, item) {
+  const id = item.providerId;
+  if (item.status !== "approved" || typeof id !== "string" || !id || id.includes("/")) return;
+  // Reuse the same public profile check while filtering this referral's list.
+  if (!published.has(id)) {
+    published.set(id, getDoc(doc(db, "providers", id)).then(snapshot => snapshot.data()).catch(() => {
+      published.delete(id);
+      return null;
+    }));
+  }
+  const provider = await published.get(id);
+  if (!row.isConnected || !isProviderVisible(provider)) return;
+  if (provider.publishedFromRequestId && provider.publishedFromRequestId !== item.id) return;
+  row.append(statusTools(id, provider.name || item.name));
+}
 
 function dateLabel(value) {
   if (!value) return "—";
@@ -41,6 +60,7 @@ function renderRegistrations() {
     const row = make("article", "finance-row");
     row.append(info("الاسم أو البزنس", item.name), info("الحالة", statusLabel(item.status)), info("تاريخ التسجيل", dateLabel(item.createdAt)), info("تاريخ القرار", dateLabel(item.reviewedAt)), info("حالة المحاسبة", paid ? "تمّت المحاسبة" : "لم تتمّ المحاسبة"), info("المبلغ المدفوع", paid ? money(payout.amountUsd) + " USD" : "—"));
     list.append(row);
+    addStatusTools(row, item);
   });
 }
 
@@ -58,6 +78,7 @@ function renderPayouts() {
 }
 
 async function loadReferralData() {
+  published.clear();
   const code = account.referralCode;
   const [requestSnapshot, payoutSnapshot] = await Promise.all([
     getDocs(query(collection(db, "providerRequests"), where("referralCode", "==", code))),
