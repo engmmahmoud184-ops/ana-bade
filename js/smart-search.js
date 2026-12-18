@@ -1,4 +1,5 @@
 import { normalizeSearch } from "./ui.js";
+import { spokenServices } from "./spoken-services.js";
 import { phrasesFor } from "./service-phrases.js?v=1";
 import { isListingExpired } from "./listing-term.js";
 
@@ -568,6 +569,7 @@ function voicePlaces() {
   }
   for (const item of locationItems) {
     const names = [item.nameAr, item.nameEn, item.legacyKey, item.nameAr?.split(/[a-z(]/i)[0], ...(spokenPlaces[item.id] || [])];
+    if (item.nameAr?.includes("(")) names.push(item.nameAr.split(/[a-z]/i)[0].replace(/[()‎]/g, " "));
     for (const name of names.filter(Boolean)) {
       add(exact, voicePlaceKey(name), item);
       if (/^[a-z -]+$/i.test(name)) add(latin, spokenLatin(name), item);
@@ -576,20 +578,44 @@ function voicePlaces() {
   return voiceIndex = {source:locationItems, exact, latin};
 }
 
+// Only strip conversational words at phrase boundaries.
+function cleanRequest(text) {
+  return text.trim()
+    .replace(/^(?:(?:لو سمحت|اذا بتريد|انا بدي لاقي|انا بدي|بدي لاقي|بدي|وين فيني لاقي|وين بلاقي|وين في|وين|في|حدا|شخص|واحد|وحده|يلي|عم فتش علي|عم دور علي|عم بفتش علي|عم بدور علي|فتشلي علي|دورلي علي|عبالي|i need|i want|find me|find|looking for|a|an) +)+/,"")
+    .replace(/ (?:لو سمحت|اذا بتريد|please)$/,"").trim();
+}
+
 function splitVoiceQuery(text) {
-  const words = normalizeSearch(text.replace(/[À-ž]/g, c => c.normalize("NFD")[0])).replace(/[^a-z0-9\u0621-\u064a ]+/g, " ")
-    .trim().replace(/\s+/g, " ")
-    .replace(/^(?:انا بدي|بدي|وين بلاقي|وين في|i need|i want|find me|find) +/, "")
-    .replace(/^(?:a|an) /, "").split(" ");
+  const normalized = normalizeSearch(text.replace(/[À-ž]/g, c => c.normalize("NFD")[0])).replace(/[^a-z0-9\u0621-\u064a ]+/g, " ")
+    .trim().replace(/\s+/g, " ");
   const {exact, latin} = voicePlaces();
+  function lookup(variant) {
+    return exact.get(voicePlaceKey(variant)) || (/^[a-z ]+$/.test(variant) && latin.get(spokenLatin(variant)));
+  }
+  const words = cleanRequest(normalized).split(" ");
+  // Match compound place names before shorter ones, including a leading ب.
+  for (let end = Math.min(7, words.length - 1); end > 0; end--) {
+    const start = words.slice(0, end).join(" ");
+    const rest = words.slice(end).join(" ");
+    const service = cleanRequest(rest);
+    // بيصور can mean "takes photos" or "in Baysour". Require a request
+    // marker or a recognized service after an unmarked location.
+    if (service === rest && !/^(بال|ب |in )/.test(start) && !specialtiesByAction.has(serviceKey(rest))) continue;
+    for (const place of [start, start.replace(/^(?:في |in |ب\s*)/, "")]) {
+      const matches = lookup(place);
+      if (matches && service) {
+        return {service, place, location:matches.size === 1 ? [...matches][0] : null};
+      }
+    }
+  }
   for (let i = Math.max(0, words.length - 7); i < words.length; i++) {
     const suffix = words.slice(i).join(" ");
     const variants = [suffix, suffix.replace(/^(?:في |in |ب\s*)/, "")];
     for (const variant of variants) {
-      const matches = exact.get(voicePlaceKey(variant)) || (/^[a-z ]+$/.test(variant) && latin.get(spokenLatin(variant)));
+      const matches = lookup(variant);
       if (!matches) continue;
       const service = words.slice(0, i).join(" ").replace(/(?:^| )(في|ب|in)$/, "");
-      return { service, place:variant, location:matches.size === 1 ? [...matches][0] : null };
+      return { service:cleanRequest(service), place:variant, location:matches.size === 1 ? [...matches][0] : null };
     }
   }
   const [service, place = ""] = words.join(" ").split(/ (?:في|ب|in) /);
@@ -605,9 +631,22 @@ function serviceKey(value) {
     }).join(" ");
 }
 
+const specialtiesByAction = new Map();
+for (const [id, phrases] of Object.entries(spokenServices)) {
+  for (const phrase of phrases.split("|")) {
+    const key = serviceKey(phrase);
+    if (!specialtiesByAction.has(key)) specialtiesByAction.set(key, new Set());
+    specialtiesByAction.get(key).add(id);
+  }
+}
+
 function voiceService(query) {
   const phrase = serviceKey(query);
   if (!phrase) return null;
+  const action = phrase.replace(/^(بيصلح|بيركب|بيعمل|بيدرس|بيعلم|بيبيع)لي /, "$1 ");
+  if (["بيدرس","بيعلم","بيصلح","بيركب","بيبيع","بيعمل"].includes(action)) return null;
+  const ids = specialtiesByAction.get(action);
+  if (ids) return ids.size === 1 ? serviceItems.find(item => item.type === "specialty" && ids.has(item.id)) || null : null;
   if (["دكتور","طبيب","حكيم","استاذ","مدرس","معلم","دكتوره","طبيبه","استاذه"].includes(phrase)) return null;
   const matches = suggestionsFor("service", query).filter(item => item.type !== "category" && matchScore(item, query) >= 65);
   if (!matches.length && ["همبرغر", "همبرجر", "hamburger"].includes(phrase)) {
