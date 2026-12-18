@@ -140,7 +140,46 @@ async function createShareCard(name, imageUrl, { town, specialty } = {}) {
   ]).jpeg({ quality:87, mozjpeg:true }).toBuffer();
 }
 
-function sharePage(profileUrl, shareUrl, imageUrl, name) {
+// Square artwork for text statuses. Keep the link itself outside the JPEG.
+async function createStatusCard(name, imageUrl, { town, specialty } = {}) {
+  const background = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960">
+    <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#042f28"/><stop offset="1" stop-color="#087a46"/></linearGradient></defs>
+    <rect width="960" height="960" fill="url(#g)"/>
+    <g stroke="#b3f9cc" stroke-opacity=".16" fill="none" stroke-width="3">
+      <circle cx="934" cy="70" r="202"/><circle cx="934" cy="70" r="242"/>
+      <circle cx="0" cy="860" r="295"/><circle cx="0" cy="860" r="336"/>
+    </g>
+    <rect x="40" y="40" width="880" height="738" rx="58" fill="white"/>
+    <rect x="435" y="491" width="90" height="7" rx="3" fill="#109358"/>
+    <rect x="75" y="809" width="120" height="120" rx="25" fill="white"/>
+  </svg>`);
+  const source = await readBusinessImage(imageUrl);
+  const logo = source && await sharp(source, {limitInputPixels:16000000}).rotate()
+    .resize(740,396,{fit:"contain", background:"#fff"}).flatten({background:"#fff"})
+    .png().toBuffer().catch(() => null);
+  const line = (value,size,color,maxWidth,maxHeight,bold=true) =>
+    textLayer(value,{size,color,maxWidth,maxHeight,bold,singleLine:true});
+  const lines = name.split(/\s+\|\s+|\n/).map(t=>t.trim()).filter(Boolean).slice(0,2);
+  const detail = classificationLine(specialty,town,"ar") || classificationLine(specialty,town,"en");
+  const layers = [
+    ...(!logo ? [{input:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384"><circle cx="192" cy="192" r="191" fill="#e6f7ec"/><circle cx="192" cy="192" r="173" fill="none" stroke="#a7dfbd" stroke-width="3"/></svg>'),left:288,top:78}] : []),
+    logo ? {input:logo,left:110,top:72}
+      : center(await line([...name][0] || "أ",260,"#087a46",500,310),480,270),
+    {input:await sharp(brandImage).resize(110,110,{fit:"contain",background:"#fff"}).png().toBuffer(),left:80,top:814},
+    center(await line("ANA BADDE",47,"#ffffff",375,58),403,848),
+    center(await line("anabadde.com",32,"#d5ffe4",355,40,false),403,902),
+    center(await line("دليل أنا بدّي",46,"#ffffff",286,80),755,870)
+  ];
+  const titleY = detail ? 588 : 638;
+  for (const [i, title] of lines.entries()) {
+    layers.push(center(await line(title,88,"#07392e",800,lines.length>1?65:108),
+      480,titleY + (lines.length>1 ? i*76-38 : 0)));
+  }
+  if (detail) layers.push(center(await line(detail,47,"#076c46",798,68),480,706));
+  return sharp(background).composite(layers).jpeg({quality:85,mozjpeg:true}).toBuffer();
+}
+
+function sharePage(profileUrl, shareUrl, imageUrl, name, statusCard = false) {
   const title = escapeMarkup(name);
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -152,16 +191,17 @@ function sharePage(profileUrl, shareUrl, imageUrl, name) {
   <meta property="og:description" content="على دليل أنا بدي | On the ANA BADDE Directory">
   <meta property="og:image" content="${escapeMarkup(imageUrl)}">
   <meta property="og:image:type" content="image/jpeg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:width" content="${statusCard ? 960 : 1200}">
+  <meta property="og:image:height" content="${statusCard ? 960 : 630}">
   <meta property="og:image:alt" content="${title}">
   <meta name="robots" content="noindex,follow">
-  <link rel="canonical" href="${escapeMarkup(profileUrl)}">
+  <link rel="canonical" href="${escapeMarkup(statusCard ? shareUrl : profileUrl)}">
   </head><body><main><h1>${title}</h1><a href="${escapeMarkup(profileUrl)}">فتح البروفايل | Open profile</a></main>
   <script>location.replace(document.querySelector("main a").href);</script></body></html>`;
 }
 
 exports.createShareCard = createShareCard;
+exports.createStatusCard = createStatusCard;
 exports.createProfileThumbnail = createProfileThumbnail;
 exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (request, response) => {
   if (!["GET", "HEAD"].includes(request.method)) {
@@ -192,7 +232,8 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
     const shareHost = [forwardedHost, request.hostname].find(host => shareHosts.has(host));
     const shareUrl = new URL(shareHost ? `https://${shareHost}/p` : shareEndpoint);
     shareUrl.searchParams.set("id", id);
-    if (["2", "3", "4", "5"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
+    const statusCard = request.query.v === "6";
+    if (statusCard || ["2", "3", "4", "5"].includes(request.query.v)) shareUrl.searchParams.set("v", request.query.v);
     const imageUrl = new URL(shareUrl);
     imageUrl.searchParams.set("image", "1");
     response.set("Cache-Control", `public, max-age=${Math.min(300, Math.floor(remaining / 1000))}`);
@@ -209,9 +250,10 @@ exports.shareProvider = onRequest({ memory:"512MiB", maxInstances:5 }, async (re
         getPublicClassification(db, "towns", provider.townId),
         getPublicClassification(db, "specialties", Array.isArray(provider.specialtyIds) ? provider.specialtyIds[0] : null)
       ]);
-      response.type("jpeg").send(await createShareCard(name, provider.imageUrl, { town, specialty }));
+      const render = statusCard ? createStatusCard : createShareCard;
+      response.type("jpeg").send(await render(name, provider.imageUrl, { town, specialty }));
     } else {
-      response.type("html").send(sharePage(profileUrl.href, shareUrl.href, imageUrl.href, name));
+      response.type("html").send(sharePage(profileUrl.href, shareUrl.href, imageUrl.href, name, statusCard));
     }
   } catch (error) {
     console.error("Profile sharing failed.", error.code || error.name);

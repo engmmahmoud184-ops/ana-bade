@@ -144,18 +144,26 @@ function renderProfileAvatar(element, provider, name, specialty) {
   }
 }
 
-async function copyProfileUrl(url, status) {
+async function copyProfileUrl(url, status, message = isEnglish() ? "Profile link copied." : "تم نسخ رابط البروفايل.") {
   try {
     await navigator.clipboard.writeText(url);
-    status.textContent = "تم نسخ رابط البروفايل.";
+    status.textContent = message;
   } catch {
     const input = document.createElement("input");
     input.value = url;
     document.body.append(input);
     input.select();
-    document.execCommand("copy");
+    try {
+      if (!document.execCommand("copy")) throw new Error("Copy unavailable");
+      status.textContent = message;
+    } catch {
+      status.textContent = isEnglish() ? "Select and copy the link." : "حدّد الرابط وانسخه.";
+      status.append(input);
+      input.readOnly = true;
+      input.select();
+      return;
+    }
     input.remove();
-    status.textContent = "تم نسخ رابط البروفايل.";
   }
 }
 
@@ -224,6 +232,24 @@ if (!providerId) {
     if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.append(canonical); }
     canonical.href = profileUrl.href;
     const shareStatus = document.querySelector("#share-status");
+    const statusButton = document.querySelector("#copy-status-link");
+    if (statusButton && isProviderVisible(provider)) {
+      const statusUrl = new URL(previewUrl);
+      statusUrl.searchParams.set("v", "6");
+      statusButton.textContent = isEnglish() ? "Copy WhatsApp Status link" : "نسخ رابط حالة واتساب";
+      statusButton.hidden = false;
+      statusButton.addEventListener("click", () => {
+        copyProfileUrl(statusUrl.href, shareStatus, isEnglish()
+          ? "Link copied. Paste it in a WhatsApp text status and wait for the preview before posting."
+          : "نسخنا الرابط. الصقه بحالة واتساب نصّية وانتظر ظهور الكارد قبل النشر.");
+        const preview = document.querySelector("#status-preview");
+        const image = preview.querySelector("img");
+        preview.href = statusUrl.href;
+        image.alt = providerName;
+        image.onload = () => { preview.hidden = false; };
+        image.src = statusUrl.href + "&image=1";
+      });
+    }
     const whatsappShare = document.querySelector("#share-whatsapp");
     const updateWhatsAppShare = () => {
       whatsappShare.href = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n\nافتح البروفايل\n${shareUrl}`)}`;
