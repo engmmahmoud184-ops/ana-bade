@@ -1,12 +1,27 @@
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-const toggle = document.querySelector("#voice-toggle");
-const label = document.querySelector("#voice-label");
+const trials = document.querySelectorAll("[data-mode]");
+const info = document.querySelector("#trial-info");
+let mode = 1;
+let context;
+function releaseAudio() {
+  const old = context;
+  context = null;
+  if (old && old.state !== "closed") old.close().catch(() => {});
+}
+function countTrial(button, increment = 0) {
+  const key = "voice-trial-v9-" + button.dataset.mode;
+  let count = Number(button.dataset.count || 0);
+  try { count = Number(sessionStorage.getItem(key) || count); } catch {}
+  count += increment;
+  button.dataset.count = count;
+  button.querySelector(".count").textContent = "عدد المحاولات " + count;
+  try { sessionStorage.setItem(key, count); } catch {}
+}
 const result = document.querySelector("#voice-result");
 const status = document.querySelector("#voice-status");
 const transcript = document.querySelector("#voice-transcript");
 const english = window.AnaBadeI18n?.language() === "en";
 const text = (ar, en) => english ? en : ar;
-const idle = text("احكي شو بدّك", "Try voice search");
 let active = null;
 const canListen = Boolean(Recognition && window.isSecureContext);
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -40,6 +55,7 @@ search.hidden = true;
 next.before(search);
 
 function fallback(partial = "") {
+  releaseAudio();
   clearTimeout(watchdog);
   active = null;
   keyboardMode = true;
@@ -93,6 +109,7 @@ const question = () => missing === "location" ? text("بأي بلدة أو من�
   : text("قل مثلاً «بدي طبيب أسنان بالمرج»", "Try “I need a dentist in Al Marj”");
 
 function closeVoice() {
+  releaseAudio();
   clearTimeout(watchdog);
   if (cue) {
     cue = null;
@@ -155,6 +172,30 @@ function startListening(arabicPlace = false) {
   status.textContent = text("عم نجهّز الميكروفون…", "Starting microphone…");
   if (!result.open) result.showModal();
   cancel.focus();
+  const button = document.querySelector('[data-mode="' + mode + '"]');
+  countTrial(button, 1);
+  hint.textContent = "اختبار " + mode + " · " + hint.textContent;
+  if (mode !== 1) {
+    const fail = () => {
+      fallback();
+      status.textContent = "تعذّرت تهيئة الصوت. جرّب الطريقة الأولى.";
+    };
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      const current = context = new Audio();
+      watchdog = setTimeout(fail, 5000);
+      current.resume().then(() => {
+        if (context !== current) return;
+        clearTimeout(watchdog);
+        if (mode === 2) return beginRecognition(arabicPlace);
+        status.textContent = "لحظة قبل الاستماع…";
+        watchdog = setTimeout(() => {
+          if (context === current) beginRecognition(arabicPlace);
+        }, 1200);
+      }, () => { if (context === current) fail(); });
+    } catch { fail(); }
+    return;
+  }
   // WebKit 321436: prime iOS audio and allow recognition to end naturally.
   if (appleMobile && window.speechSynthesis && window.SpeechSynthesisUtterance && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
     const prompt = new SpeechSynthesisUtterance(english && !arabicPlace ? "Go ahead" : "تفضّل");
@@ -188,6 +229,7 @@ function beginRecognition(arabicPlace) {
     function finishSession(abort = false) {
       if (active !== session) return;
       active = null;
+      releaseAudio();
       clearTimeout(watchdog);
       if (abort) {
         try { session.abort(); } catch { /* Already closed by the browser. */ }
@@ -239,16 +281,18 @@ function beginRecognition(arabicPlace) {
   }
 }
 
-if (result.showModal) {
-  toggle.hidden = false;
-  label.textContent = idle;
+if (result.showModal && canListen) {
   cancel.textContent = text("إلغاء", "Cancel");
   type.textContent = text("كمّل كتابة", "Type instead");
-  toggle.addEventListener("click", () => {
-    missing = known = "";
-
-    startListening();
-  });
+  for (const button of trials) {
+    countTrial(button);
+    button.disabled = false;
+    button.addEventListener("click", () => {
+      mode = Number(button.dataset.mode);
+      missing = known = "";
+      startListening();
+    });
+  }
   next.addEventListener("click", () => startListening());
   arabic.addEventListener("click", () => startListening(true));
   cancel.addEventListener("click", closeVoice);
@@ -258,4 +302,6 @@ if (result.showModal) {
   });
   result.addEventListener("cancel", event => { event.preventDefault(); closeVoice(); });
   window.addEventListener("pagehide", () => { if (result.open) closeVoice(); });
+} else {
+  info.textContent = "التعرّف الصوتي غير متاح بهالمتصفّح. فيك تستعمل البحث الكتابي.";
 }

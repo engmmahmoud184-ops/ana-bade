@@ -22,19 +22,29 @@ input,.smart-search-submit,.smart-suggestions button,.search-examples button{bac
 .smart-suggestions span,.smart-suggestions small{display:block}
 label{display:block;font-weight:bold;margin-top:8px}
 strong{margin-inline-end:6px}
+.trials{display:grid;gap:10px}
+.trials button{display:flex;align-items:center;gap:12px;font:inherit;text-align:start;width:100%;background:white;border:1px solid #b9d8cc;border-radius:18px;padding:13px;color:inherit;cursor:pointer}
+.trials b{background:#075d43;color:white;border-radius:50%;padding:8px;min-width:44px;text-align:center}
+.trials span{font-weight:700}
+.trials small{display:block;color:#436659;font-weight:400}
+.trials button:focus-visible{outline:3px solid #229570}
+#voice-toggle[hidden]{display:none}
 </style>
 </head>
 <body><main>
 <a href="/">العودة إلى ANA BADDE</a>
 <h1>تجربة البحث الصوتي</h1>
-<p>جرّب ميكروفون المتصفّح وقل «بدي حلاق بالمرج». كرّر البحث بعد الرجوع من النتائج.</p>
+<p>اختبر كل طريقة ٣ مرّات بنفس الجملة «بدي حلاق بالمرج». انتظر «تفضّل، احكي طلبك» قبل الكلام. ما في تنزيل نموذج صوتي.</p>
+<div class="trials">
+  <button data-mode="1" disabled><b>1</b><span>الطريقة الحالية<small>تنبيه صوتي على الآيفون</small><small class="count"></small></span></button>
+  <button data-mode="2" disabled><b>2</b><span>تهيئة الصوت<small>تشغيل AudioContext ثم الاستماع فوراً</small><small class="count"></small></span></button>
+  <button data-mode="3" disabled><b>3</b><span>تهيئة الصوت مع مهلة<small>انتظار ١٫٢ ثانية قبل الاستماع</small><small class="count"></small></span></button>
+</div>
+<p id="trial-info" role="status"></p>
 <section class="smart-search" aria-labelledby="smart-search-title">
       <div class="smart-search-copy">
         <div class="voice-heading">
           <h2 id="smart-search-title">شو بدّك اليوم؟</h2>
-          <button type="button" id="voice-toggle" aria-controls="voice-result" hidden>
-            <span class="voice-mic" aria-hidden="true"></span><span id="voice-label"></span>
-          </button>
         </div>
         <dialog id="voice-result" aria-labelledby="voice-status" aria-describedby="voice-hint">
           <div class="voice-orb" aria-hidden="true"><span class="voice-mic"></span></div>
@@ -68,9 +78,7 @@ strong{margin-inline-end:6px}
         <div id="search-examples" class="search-examples" aria-label="أمثلة بحث سريعة" aria-live="polite"></div>
       </form>
     </section>
-<aside><a href="voice-lab.html">جرّب Whisper على جهازك</a>
-<p>طريقة ثانية لتحويل الصوت إلى نص. التنزيل الأول حوالي 37 ميغابايت عند الضغط على زرّ التجهيز.</p></aside>
 </main>
 <script type="module" src="js/smart-search.js?v=10.6"></script>
-<script type="module" src="js/voice-search.js?v=8"></script>
+<script type="module" src="js/voice-search.js?v=9"></script>
 </body></html>
