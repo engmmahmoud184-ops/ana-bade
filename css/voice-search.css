@@ -87,3 +87,9 @@
 #voice-result[data-state="keyboard"] button:first-child { flex: 1; background:#06573b; color:white; }
 #voice-result[data-state="keyboard"] button:disabled { opacity:.55; }
 #voice-result input[hidden] { display:none; }
+.town-choices { display:grid; gap:.5rem; margin-block:.8rem; }
+#voice-result .town-choices button {
+  width:100%; background:#eef9f4; color:#074831; border-color:#a8d8c3;
+  text-align:start; padding:.65rem 1rem; border-radius:.8rem;
+}
+#voice-result .town-choices button:is(:hover,:focus-visible) { background:#d7f4e6; }
