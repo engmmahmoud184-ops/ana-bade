@@ -119,21 +119,66 @@ function latinLocationKeys(value) {
 }
 
 const phraseCache = new WeakMap();
+const soundMatchScore = 125;
+let lastServiceQuery;
+function serviceQuery(query) {
+  if (lastServiceQuery?.query !== query || !lastServiceQuery) {
+    const key = serviceKey(query);
+    lastServiceQuery = {query, key, sound:serviceSoundKey(key)};
+  }
+  return lastServiceQuery;
+}
+// Compare whole words, never the original display text or the provider's
+// stored search term. Short words need more context to disambiguate them.
+function serviceSoundKey(phrase) {
+  return phrase.split(" ").map(word => {
+    if (/^[a-z]{5,}$/.test(word)) return word.replace(/([a-z])\1/g, "$1");
+    if (!/^[ء-ي]+$/.test(word) || word.length < 3) return word;
+    return word.replace(/[صث]/g, "س").replace(/[ذظ]/g, "ز")
+      .replace(/ض/g, "د").replace(/ط/g, "ت")
+      .replace(/ا(?=يا$)/, "").replace(/[يه]$/, "ي");
+  }).join(" ");
+}
+
+function similarService(a, b) {
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  if (a === b) return true;
+  // One missing long vowel in a long Arabic word, e.g. تلفون / تليفون.
+  const left = a.split(" "), right = b.split(" ");
+  if (left.length !== right.length) return false;
+  let changes = 0;
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] === right[i]) continue;
+    if (++changes > 1) return false;
+    const [longer, shorter] = left[i].length > right[i].length ? [left[i],right[i]] : [right[i],left[i]];
+    if (longer.length < 6 || longer.length !== shorter.length + 1 || !/^[ء-ي]+$/.test(longer)) return false;
+    let at = 0;
+    while (longer[at] === shorter[at]) at++;
+    if (!at || at === shorter.length || !/[اوي]/.test(longer[at]) || longer.slice(at+1) !== shorter.slice(at)) return false;
+  }
+  return true;
+}
+
 function serviceKeys(item) {
   if (!phraseCache.has(item)) {
     const labels = item.type === "specialty" ? [item.nameAr, item.nameEn, ...phrasesFor(item.id)] : [item.searchTerm];
-    phraseCache.set(item, labels.filter(Boolean).map(serviceKey));
+    const keys = labels.filter(Boolean).map(serviceKey);
+    const actions = item.type === "specialty" ? (spokenServices[item.id] || "").split("|").filter(Boolean).map(serviceKey) : [];
+    phraseCache.set(item, {keys, actions, sounds:[...new Set([...keys, ...actions].map(serviceSoundKey))]});
   }
   return phraseCache.get(item);
 }
 
 function matchScore(item, query) {
   const leaf = item.type === "specialty" || item.type === "provided-item";
-  const needle = leaf ? serviceKey(query) : searchable(query);
+  const prepared = leaf ? serviceQuery(query) : null;
+  const needle = leaf ? prepared.key : searchable(query);
   if (!needle) return item.defaultRank ?? 10;
   if (leaf) {
-    const keys = serviceKeys(item);
+    const {keys, actions, sounds} = serviceKeys(item);
     if (keys.includes(needle)) return item.type === "specialty" ? 155 : 150;
+    if (actions.includes(needle)) return 145;
+    if (sounds.some(key => similarService(prepared.sound, key))) return soundMatchScore;
     if (keys.some(key => key.startsWith(needle))) return 105;
   }
   if (item.type === "town" || item.type === "region") {
@@ -367,6 +412,7 @@ function resolveTyped(kind) {
   if (!matches.length) return null;
   const firstScore = matchScore(matches[0], input.value);
   const secondScore = matches[1] ? matchScore(matches[1], input.value) : 0;
+  if (kind === "service" && firstScore === soundMatchScore && secondScore === firstScore) return null;
   if (kind === "service" && firstScore === secondScore && matches[0].type === "specialty" && matches[1]?.type === "specialty") return null;
   if (kind === "service" && firstScore === secondScore && matches[0].type === "provided-item" && matches[1]?.type === "provided-item" && matches[0].specialtyId !== matches[1].specialtyId) return null;
   return firstScore >= 65 ? matches[0] : null;
@@ -696,7 +742,7 @@ function splitVoiceQuery(text) {
     const service = cleanRequest(rest);
     // بيصور can mean "takes photos" or "in Baysour". Require a request
     // marker or a recognized service after an unmarked location.
-    if (service === rest && !/^(بال|ب |in )/.test(start) && !specialtiesByAction.has(serviceKey(rest))) continue;
+    if (service === rest && !/^(بال|ب |in )/.test(start) && !actionSounds.has(serviceQuery(rest).sound)) continue;
     const match = matchPlace(start);
     if (match && service) return {service, ...match};
   }
@@ -721,30 +767,23 @@ function serviceKey(value) {
     }).join(" ");
 }
 
-const specialtiesByAction = new Map();
-for (const [id, phrases] of Object.entries(spokenServices)) {
-  for (const phrase of phrases.split("|")) {
-    const key = serviceKey(phrase);
-    if (!specialtiesByAction.has(key)) specialtiesByAction.set(key, new Set());
-    specialtiesByAction.get(key).add(id);
-  }
-}
+const actionSounds = new Set(Object.values(spokenServices)
+  .flatMap(phrases => phrases.split("|")).map(phrase => serviceSoundKey(serviceKey(phrase))));
 
 function voiceService(query) {
   const phrase = serviceKey(query);
   if (!phrase) return null;
-  const action = phrase.replace(/^(بيصلح|بيركب|بيعمل|بيدرس|بيعلم|بيبيع)لي /, "$1 ");
+  const action = phrase.replace(/^(بي[صس]لح|بيركب|بيعمل|بيدرس|بيعلم|بيبيع)لي /, "$1 ");
   if (["بيدرس","بيعلم","بيصلح","بيركب","بيبيع","بيعمل"].includes(action)) return null;
-  const ids = specialtiesByAction.get(action);
-  if (ids) return ids.size === 1 ? serviceItems.find(item => item.type === "specialty" && ids.has(item.id)) || null : null;
   if (["دكتور","طبيب","حكيم","استاذ","مدرس","معلم","دكتوره","طبيبه","استاذه"].includes(phrase)) return null;
-  const matches = suggestionsFor("service", query).filter(item => item.type !== "category" && matchScore(item, query) >= 65);
+  const lookup = action === phrase ? query : action;
+  const matches = suggestionsFor("service", lookup).filter(item => item.type !== "category" && matchScore(item, lookup) >= 65);
   if (!matches.length && ["همبرغر", "همبرجر", "hamburger"].includes(phrase)) {
     const restaurant = serviceItems.find(item => item.type === "specialty" && item.id === "restaurant");
     if (restaurant) return { ...restaurant, type:"provided-item", specialtyId:restaurant.id, name:query, searchTerm:query };
   }
   if (!matches.length) return null;
-  if (matches.length > 1 && matchScore(matches[0], query) === matchScore(matches[1], query)) return null;
+  if (matches.length > 1 && matchScore(matches[0], lookup) === matchScore(matches[1], lookup)) return null;
   return matches[0];
 }
 

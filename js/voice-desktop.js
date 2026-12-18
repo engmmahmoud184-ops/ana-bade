@@ -28,6 +28,8 @@ let missing = "";
 let known = "";
 let timer;
 const ua = navigator.userAgent;
+const androidChrome = /Android/i.test(ua) && /Chrome\/\d+/.test(ua) &&
+  !/;\s*wv\b|Version\/4\.0|SamsungBrowser|EdgA|OPR\/|FBAN|FBAV|Instagram|Android.*GSA\//i.test(ua);
 const AudioEngine = window.AudioContext || window.webkitAudioContext;
 const iphoneSafari = /iPhone/i.test(ua) && /Version\/\S+.*Mobile\/\S+ Safari\/\S+$/i.test(ua)
   && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/i.test(ua);
@@ -116,7 +118,7 @@ async function startListening(arabicPlace = false) {
     session.continuous = false;
     session.interimResults = true;
     function armTimeout(ms) {
-      if (!iphoneSafari) return;
+      if (!iphoneSafari && !androidChrome) return;
       clearTimeout(deadline);
       deadline = setTimeout(() => {
         if (active !== session) return;
@@ -135,7 +137,7 @@ async function startListening(arabicPlace = false) {
       status.textContent = text("عم بسمعك…", "Listening…");
     };
     session.onspeechstart = () => {
-      if (!iphoneSafari || active !== session || finalText) return;
+      if ((!iphoneSafari && !androidChrome) || active !== session || finalText) return;
       armTimeout(10000);
       result.dataset.state = "listening";
       status.textContent = text("عم بسمعك…", "Listening…");
@@ -174,7 +176,7 @@ async function startListening(arabicPlace = false) {
 const mobileDevice = navigator.userAgentData?.mobile ||
   /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-if ((!mobileDevice || (iphoneSafari && AudioEngine)) && Recognition && window.isSecureContext && result.showModal) {
+if ((!mobileDevice || androidChrome || (iphoneSafari && AudioEngine)) && Recognition && window.isSecureContext && result.showModal) {
   toggle.hidden = false;
   label.textContent = idle;
   cancel.textContent = text("إلغاء", "Cancel");
