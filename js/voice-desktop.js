@@ -27,11 +27,24 @@ const type = document.querySelector("#voice-type");
 let missing = "";
 let known = "";
 let timer;
+const ua = navigator.userAgent;
+const AudioEngine = window.AudioContext || window.webkitAudioContext;
+const iphoneSafari = /iPhone/i.test(ua) && /Version\/\S+.*Mobile\/\S+ Safari\/\S+$/i.test(ua)
+  && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/i.test(ua);
+let audioContext;
+let deadline;
+function releaseAudio() {
+  clearTimeout(deadline);
+  const ctx = audioContext;
+  audioContext = null;
+  if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
+}
 const question = () => missing === "location" ? text("بأي بلدة أو منطقة؟", "Which town or region?")
   : missing === "service" ? text("شو الخدمة اللي بدّك ياها؟", "What service do you need?")
   : text("قل مثلاً «بدي طبيب أسنان بالمرج»", "Try “I need a dentist in Al Marj”");
 
 function closeVoice() {
+  releaseAudio();
   clearTimeout(timer);
   document.dispatchEvent(new Event("voice-cancel"));
   const session = active;
@@ -41,6 +54,7 @@ function closeVoice() {
 }
 
 function promptUser(message) {
+  releaseAudio();
   active = null;
   result.dataset.state = "prompt";
   status.textContent = message;
@@ -71,8 +85,8 @@ function respond(field, summary, submit) {
   }, 650);
 }
 
-function startListening(arabicPlace = false) {
-  if (active) return;
+async function startListening(arabicPlace = false) {
+  if (active || audioContext) return;
   arabic.hidden = next.hidden = type.hidden = true;
   result.dataset.state = "starting";
   transcript.textContent = known;
@@ -80,6 +94,20 @@ function startListening(arabicPlace = false) {
   status.textContent = text("عم نجهّز الميكروفون…", "Starting microphone…");
   if (!result.open) result.showModal();
   cancel.focus();
+  if (iphoneSafari) {
+    let ctx;
+    try {
+      ctx = new AudioEngine();
+      audioContext = ctx;
+      deadline = setTimeout(() => promptUser(retry), 5000);
+      await ctx.resume();
+      if (ctx !== audioContext) return;
+      clearTimeout(deadline);
+    } catch {
+      if (!ctx || ctx === audioContext) promptUser(retry);
+      return;
+    }
+  }
   try {
     const session = new Recognition();
     let finalText = "";
@@ -87,8 +115,28 @@ function startListening(arabicPlace = false) {
     session.lang = english && !arabicPlace ? "en-US" : "ar-LB";
     session.continuous = false;
     session.interimResults = true;
+    function armTimeout(ms) {
+      if (!iphoneSafari) return;
+      clearTimeout(deadline);
+      deadline = setTimeout(() => {
+        if (active !== session) return;
+        session.onend();
+        try { session.abort(); } catch {}
+      }, ms);
+    }
     session.onstart = () => {
       if (active !== session) return;
+      armTimeout(6500);
+      if (iphoneSafari) {
+        status.textContent = text("تفضّل، احكي طلبك", "Go ahead, say your request");
+        return;
+      }
+      result.dataset.state = "listening";
+      status.textContent = text("عم بسمعك…", "Listening…");
+    };
+    session.onspeechstart = () => {
+      if (!iphoneSafari || active !== session || finalText) return;
+      armTimeout(10000);
       result.dataset.state = "listening";
       status.textContent = text("عم بسمعك…", "Listening…");
     };
@@ -98,12 +146,14 @@ function startListening(arabicPlace = false) {
       const heard = entries.map(entry => entry[0].transcript.trim()).join(" ").trim();
       transcript.textContent = [known, heard].filter(Boolean).join(" · ");
       finalText = entries.every(entry => entry.isFinal) ? heard : "";
+      if (heard) armTimeout(finalText ? 2500 : 4500);
     };
     session.onerror = event => {
       if (active === session) promptUser(errors[event.error] || retry);
     };
     session.onend = () => {
       if (active !== session) return;
+      releaseAudio();
       active = null;
       if (!finalText) return promptUser(retry);
       result.dataset.state = "processing";
@@ -114,6 +164,7 @@ function startListening(arabicPlace = false) {
       }, 8000);
       document.dispatchEvent(new CustomEvent("voice-query", { detail:{text:finalText, missing, respond} }));
     };
+    armTimeout(15000);
     session.start();
   } catch (error) {
     promptUser(error.name === "NotAllowedError" ? denied : retry);
@@ -123,7 +174,7 @@ function startListening(arabicPlace = false) {
 const mobileDevice = navigator.userAgentData?.mobile ||
   /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-if (!mobileDevice && Recognition && window.isSecureContext && result.showModal) {
+if ((!mobileDevice || (iphoneSafari && AudioEngine)) && Recognition && window.isSecureContext && result.showModal) {
   toggle.hidden = false;
   label.textContent = idle;
   cancel.textContent = text("إلغاء", "Cancel");
