@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.anabadde.app.debug",
+      "sha256_cert_fingerprints": [
+        "7E:9D:9A:D4:D5:F7:F2:B3:C4:76:1A:13:FC:3C:37:40:FD:A9:B7:5E:BE:41:4B:70:DC:59:2F:63:6A:7E:DC:A8"
+      ]
+    }
+  }
+]
