@@ -1,2 +1,33 @@
-{"name":"أنا بدي | ANA BADDE","short_name":"أنا بدي","description":"دليل الخدمات المحلية في البلدات اللبنانية","lang":"ar","dir":"rtl","start_url":"index.html","display":"standalone","background_color":"#fbfaf4","theme_color":"#146b4a","icons":[{"src":"assets/ana-badde-logo-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
-
+{
+  "name": "أنا بدي | ANA BADDE",
+  "short_name": "أنا بدي",
+  "description": "دليل الخدمات المحلية في البلدات اللبنانية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#087a3f",
+  "icons": [
+    {
+      "src": "/assets/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/app-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/index.html",
+  "scope": "/"
+}

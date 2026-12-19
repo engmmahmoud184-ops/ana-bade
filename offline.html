@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087a3f">
+<meta name="robots" content="noindex">
+<title>ANA BADDE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#f3f8f5;color:#083a2b;font:17px/1.65 system-ui,sans-serif}
+main{margin:16px;text-align:center;background:white;padding:36px 24px;border-radius:26px;max-width:420px;box-shadow:0 12px 45px #083a2b10}
+strong{display:block;letter-spacing:.12em;font-size:14px}h1{font-size:1.45rem;margin:24px 0 8px}p{color:#486259;margin:0 0 24px}
+button{border:0;border-radius:14px;background:#08733f;color:white;font:inherit;font-weight:700;padding:12px;width:100%;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<img src="/assets/app-192.png" width="90" height="90" alt="">
+<strong dir="ltr">ANA BADDE</strong>
+<h1>تعذّر فتح الصفحة</h1>
+<p>تأكّد من اتصالك بالإنترنت وجرّب من جديد.</p>
+<button type="button">إعادة المحاولة</button>
+</main>
+<script>
+const retry = document.querySelector("button");
+retry.onclick = () => location.reload();
+try {
+  if (localStorage.getItem("anaBadeLanguage") === "en") {
+    document.documentElement.lang = "en";
+    document.documentElement.dir = "ltr";
+    document.querySelector("h1").textContent = "Page unavailable";
+    document.querySelector("p").textContent = "Check your internet connection and try again.";
+    retry.textContent = "Try again";
+  }
+} catch {}
+</script>
+</body>
+</html>
