@@ -1,0 +1,16 @@
+.finance-row .referral-open {grid-column:1/-1;justify-self:start;min-height:44px}
+.referral-details {width:min(94vw,690px);max-height:88dvh;padding:0;border:0;border-radius:22px;color:#113b30;overscroll-behavior:contain}
+.referral-details::backdrop {background:#06271ec2}
+.referral-details header,.referral-person,.referral-contact {display:flex;align-items:center;gap:12px}
+.referral-details header {position:sticky;top:0;background:white;padding:12px 20px;border-bottom:1px solid #dae9e3;justify-content:space-between}
+.referral-body {padding:20px;overflow-wrap:anywhere}
+.referral-person img {width:76px;height:76px;border-radius:14px;object-fit:contain}
+.referral-person h2 {font-size:1.25rem;margin:0}
+.referral-contact {flex-wrap:wrap;margin-block:16px}
+.referral-contact a {flex:1 0 125px;border-radius:12px;padding:12px 6px;background:#076943;color:white;text-align:center;font-weight:bold;text-decoration:none}
+.referral-contact a+a {background:#dbf8e7;color:#075233}
+.referral-details dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px;margin:0}
+.referral-details dl div {min-width:0;padding:12px;background:#f3f8f5;border-radius:12px}
+.referral-details dt {font-size:.86rem;color:#47665a}
+.referral-details dd {margin:4px 0 0;white-space:pre-line;text-align:right;font-weight:600}
+.referral-details dd a {color:#056546;text-decoration:underline}

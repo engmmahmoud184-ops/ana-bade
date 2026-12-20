@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { phoneHref, whatsappHref } from "./contact-links.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
 import { isProviderVisible } from "./listing-term.js";
@@ -48,7 +49,7 @@ function statusLabel(status) {
 
 function renderRegistrations() {
   const term = $("#referral-search").value.trim().toLocaleLowerCase("ar");
-  const items = registrations.filter(item => `${item.name || ""} ${statusLabel(item.status)}`.toLocaleLowerCase("ar").includes(term));
+  const items = registrations.filter(item => `${item.name || ""} ${statusLabel(item.status)} ${item.status === "pending" ? [item.phone,item.whatsapp,item.paymentReference].join(" ") : ""}`.toLocaleLowerCase("ar").includes(term));
   const list = $("#referral-registrations");
   list.replaceChildren();
   $("#referral-results-count").textContent = `${items.length.toLocaleString("en-US")} تسجيل`;
@@ -59,6 +60,12 @@ function renderRegistrations() {
     const paid = payout && isReferralPayoutPaid(payout);
     const row = make("article", "finance-row");
     row.append(info("الاسم أو البزنس", item.name), info("الحالة", statusLabel(item.status)), info("تاريخ التسجيل", dateLabel(item.createdAt)), info("تاريخ القرار", dateLabel(item.reviewedAt)), info("حالة المحاسبة", paid ? "تمّت المحاسبة" : "لم تتمّ المحاسبة"), info("المبلغ المدفوع", paid ? money(payout.amountUsd) + " USD" : "—"));
+    if (item.status === "pending" && account?.referralCode && account.referralCode === item.referralCode) {
+      const button = make("button", "plain-button referral-open", "عرض تفاصيل الطلب");
+      button.type = "button";
+      button.onclick = () => openPendingDetails(item.id);
+      row.append(button);
+    }
     list.append(row);
     addStatusTools(row, item);
   });
@@ -79,12 +86,16 @@ function renderPayouts() {
 
 async function loadReferralData() {
   published.clear();
-  const code = account.referralCode;
+  activeDetails?.close();
+  const owner = account;
+  const code = owner?.referralCode;
+  if (!code?.trim()) return;
   const [requestSnapshot, payoutSnapshot] = await Promise.all([
     getDocs(query(collection(db, "providerRequests"), where("referralCode", "==", code))),
     getDocs(query(collection(db, "referralPayouts"), where("referralCode", "==", code)))
   ]);
-  registrations = requestSnapshot.docs.map(item => ({ id:item.id, ...item.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  if (account !== owner) return;
+  registrations = requestSnapshot.docs.map(item => ({ ...item.data(), id:item.id })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   payouts = payoutSnapshot.docs.map(item => ({ id:item.id, ...item.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   $("#referral-registrations-count").textContent = registrations.length.toLocaleString("en-US");
   $("#referral-approved-count").textContent = registrations.filter(item => item.status === "approved").length.toLocaleString("en-US");
@@ -105,10 +116,19 @@ $("#refresh-referral").addEventListener("click", loadReferralData);
 $("#referral-logout").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async user => {
-  if (!user) { account = null; $("#referral-dashboard").classList.add("hidden"); $("#referral-login").classList.remove("hidden"); return; }
+  activeDetails?.close();
+  registrations = [];
+  payouts = [];
+  account = null;
+  published.clear();
+  $("#referral-registrations").replaceChildren();
+  $("#referral-payouts").replaceChildren();
+  $("#referral-search").value = "";
+  if (!user) { $("#referral-dashboard").classList.add("hidden"); $("#referral-login").classList.remove("hidden"); return; }
   try {
     const snapshot = await getDoc(doc(db, "referralAccounts", user.uid));
-    if (!snapshot.exists() || snapshot.data().isActive !== true) throw new Error("No referral access");
+    if (auth.currentUser?.uid !== user.uid) return;
+    if (!snapshot.exists() || snapshot.data().isActive !== true || !snapshot.data().referralCode?.trim()) throw new Error("No referral access");
     account = snapshot.data();
     $("#referral-name").textContent = account.name || user.email || "حساب مندوب";
     $("#referral-code").textContent = account.referralCode;
@@ -121,3 +141,119 @@ onAuthStateChanged(auth, async user => {
     await signOut(auth);
   }
 });
+
+let activeDetails = null;
+
+function requestUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) ? url : null;
+  } catch { return null; }
+}
+
+function openPendingDetails(id) {
+  const owner = account;
+  if (!owner?.referralCode || owner.isActive !== true) return;
+  activeDetails?.close();
+  const dialog = make("dialog", "referral-details");
+  activeDetails = dialog;
+  dialog.dir = "rtl";
+  dialog.setAttribute("aria-label", "تفاصيل الطلب");
+  const header = make("header");
+  const close = make("button", "secondary-button", "إغلاق");
+  close.type = "button";
+  close.onclick = () => dialog.close();
+  header.append(make("strong", null, "تفاصيل الطلب"), close);
+  const body = make("div", "referral-body", "جارٍ التحقق من الطلب…");
+  body.setAttribute("aria-live", "polite");
+  dialog.append(header, body);
+  document.body.append(dialog);
+  dialog.showModal();
+
+  const unavailable = () => {
+    body.textContent = "لم يعد الطلب متاحاً للمراجعة أو تعذّر التحقق من الصلاحية. حدّث القائمة.";
+  };
+  const unsubscribe = onSnapshot(doc(db, "providerRequests", id), {includeMetadataChanges:true}, snapshot => {
+    if (!dialog.open || account !== owner) return;
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+      body.textContent = "بانتظار الاتصال للتحقّق من الطلب…";
+      return;
+    }
+    const item = snapshot.data();
+    if (item?.status !== "pending" || item.referralCode !== owner.referralCode) return unavailable();
+    renderPendingDetails(body, item);
+  }, unavailable);
+  dialog.onclose = () => {
+    unsubscribe();
+    dialog.remove();
+    if (activeDetails === dialog) activeDetails = null;
+  };
+}
+
+function renderPendingDetails(body, item) {
+  const title = make("div", "referral-person");
+  const photo = requestUrl(item.imageUrl);
+  if (photo?.hostname === "firebasestorage.googleapis.com" && photo.protocol === "https:") {
+    const image = make("img");
+    image.alt = "";
+    image.onerror = () => image.remove();
+    image.src = photo.href;
+    title.append(image);
+  }
+  title.append(make("h2", null, item.name));
+  const actions = make("div", "referral-contact");
+  const grid = make("dl");
+  body.replaceChildren(title, actions, grid);
+  function link(label, href) {
+    const a = make("a", null, label);
+    a.href = href;
+    if (href.startsWith("http")) {
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    }
+    return a;
+  }
+  function field(label, value) {
+    if (!value) return;
+    const box = make("div");
+    const dd = make("dd");
+    dd.dir = "auto";
+    dd.append(value);
+    box.append(make("dt", null, label), dd);
+    grid.append(box);
+    return dd;
+  }
+  function directoryLabel(label, collectionName, id) {
+    if (typeof id !== "string" || !id || id.includes("/")) return;
+    const dd = field(label, id);
+    getDoc(doc(db, collectionName, id)).then(s => {
+      dd.textContent = s.data()?.nameAr || s.data()?.nameEn || id;
+    }).catch(() => {}); // An archived entry may only be readable by admins.
+  }
+  if (item.phone) actions.append(link("اتصل الآن", phoneHref(item.phone)));
+  const whatsapp = whatsappHref(item.whatsapp);
+  if (whatsapp) actions.append(link("مراسلة واتساب", whatsapp));
+  field("الهاتف", item.phone);
+  field("واتساب", item.whatsapp);
+  field("البريد الإلكتروني", item.email && link(item.email, "mailto:" + encodeURIComponent(item.email).replace("%40","@")));
+  field("رقم الطلب", item.paymentReference);
+  directoryLabel("المنطقة", "regions", item.regionId);
+  directoryLabel("البلدة", "towns", item.townId);
+  directoryLabel("الفئة", "categories", item.categoryId);
+  for (const id of item.specialtyIds || []) directoryLabel("الاختصاص", "specialties", id);
+  field("العنوان", item.address);
+  field("نبذة عن الخدمة", item.description);
+  if (Array.isArray(item.providedItems)) field("المنتجات والخدمات", item.providedItems.join("\n"));
+  for (const [key, label] of Object.entries({
+    googleMapsUrl:"خرائط Google", websiteUrl:"الموقع الإلكتروني", facebookUrl:"فيسبوك",
+    instagramUrl:"إنستغرام", youtubeUrl:"يوتيوب", tiktokUrl:"تيك توك"
+  })) {
+    const url = requestUrl(item[key]);
+    if (url) field(label, link(url.href, url.href));
+  }
+  field("تاريخ التسجيل", dateLabel(item.createdAt));
+  field("كود الخصم", item.referralCode);
+  field("رسم الاشتراك", money(item.feeUsd ?? 15) + " USD");
+  if (item.listingYears) field("مدة الاشتراك بالسنوات", String(item.listingYears));
+  field("وصف التحويل", item.paymentDescription);
+}
