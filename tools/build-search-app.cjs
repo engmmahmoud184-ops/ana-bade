@@ -21,10 +21,7 @@ for (const page of pages) {
     .replace(/(href="|src="|url\(")(assets|css|js)\//g,"$1/$2/")
     .replaceAll("/js/i18n.js?v=10.1.10","/app/i18n.js?v=1")
     .replaceAll("/js/smart-search.js?v=10.11","/app/smart-search.js?v=1");
-  if (page==="privacy") html=html
-    .replace(/(<h2>المعلومات التي نجمعها<\/h2><p>).*?<\/p>/,"$1"+report+"</p>")
-    .replace(/(<h2>الحفظ والمشاركة<\/h2><p>).*?<\/p>/,"$1"+storage+"</p>")
-    .replace("<li>مراجعة طلبات مقدمي الخدمات ونشر المقبول منها.</li>","");
+  if (page==="privacy") html=html.replace(/<!--website-only-->[\s\S]*?<!--\/website-only-->/g,"");
   if (!html.includes("/app/i18n.js") || /add-service|referral\.html|whish|اشتراك|رمز الخصم|سجّل خدمتك/i.test(html)) throw Error(page);
   write(page+".html",html);
 }
