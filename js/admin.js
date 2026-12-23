@@ -1,10 +1,12 @@
+import { isProviderVisible } from "./listing-term.js";
+import { renderHealth } from "./subscription-health.js?v=1";
 import { openRequestEditor } from "./request-editor.js?v=1";
 import { clearTraffic, loadTraffic } from "./admin-traffic.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
 import { db } from "./firebase.js";
-import { approveProviderRequest, getPendingProviderRequests, rejectProviderRequest } from "./services/provider-requests-service.js?v=10.0.6";
+import { getAllProviderRequestsAdmin, approveProviderRequest, getPendingProviderRequests, rejectProviderRequest } from "./services/provider-requests-service.js?v=10.0.6";
 import { addAlMarjTestRestaurantsAdmin, addRegionAdmin, addSpecialtyAdmin, addTownAdmin, getAllCategoriesAdmin, getAllSpecialtiesAdmin, getAllProvidersAdmin, getAllRegionsAdmin, getAllTownsAdmin, updateProviderAdmin, updateRegionAdmin, updateTownAdmin } from "./services/admin-data-service.js?v=10.1.0";
 import { closeReportAdmin, getReportsAdmin } from "./services/reports-service.js";
 
@@ -29,7 +31,7 @@ $("#seed-test-restaurants").addEventListener("click",async event=>{if(!confirm("
 async function loadReports(){const list=$("#reports-admin-list");list.replaceChildren(make("div","notice","جارٍ تحميل البلاغات…"));try{reports=(await getReportsAdmin()).filter(x=>x.status==="open");renderReports();}catch(error){console.error(error);list.replaceChildren(make("div","notice notice-error","تعذر تحميل البلاغات."));}}
 function renderReports(){const labels={incorrect:"معلومات خاطئة",closed:"خدمة متوقفة",abuse:"إساءة أو نشاط مشبوه",privacy:"طلب خصوصية",other:"موضوع آخر"},list=$("#reports-admin-list");list.replaceChildren();$("#reports-count").textContent=`${reports.length} بلاغ مفتوح`;$("#reports-badge").textContent=reports.length;if(!reports.length){list.append(make("div","notice","لا توجد بلاغات مفتوحة."));return;}reports.forEach(item=>{const card=make("article","request-card"),head=make("div","request-head"),meta=make("div","request-meta"),actions=make("div","request-actions");head.append(make("h2",null,labels[item.type]||"بلاغ"),make("span","status-pill","مفتوح"));meta.append(field("الاسم",item.reporterName),field("التواصل",item.contact),field("الرابط",item.pageUrl));actions.append(button("تمت المعالجة","secondary-button",async()=>{try{await closeReportAdmin(item.id,currentAdmin.uid);reports=reports.filter(x=>x.id!==item.id);renderReports();}catch{alert("تعذر إغلاق البلاغ.");}}));card.append(head,meta,make("p","request-description",item.details),actions);list.append(card);});}
 
-async function loadStats(){try{const [providerItems,regionItems,townItems]=await Promise.all([getAllProvidersAdmin(),getAllRegionsAdmin(),getAllTownsAdmin()]);providers=providerItems;regions=regionItems;towns=townItems;$("#stat-providers").textContent=providers.length;$("#stat-active").textContent=providers.filter(x=>x.isActive).length;$("#stat-locations").textContent=`${regions.length} / ${towns.length}`;}catch(error){console.error(error);}}
+async function loadStats(){try{const [providerItems,regionItems,townItems]=await Promise.all([getAllProvidersAdmin(),getAllRegionsAdmin(),getAllTownsAdmin()]);providers=providerItems;regions=regionItems;towns=townItems;$("#stat-providers").textContent=providers.length;$("#stat-active").textContent=providers.filter(x=>isProviderVisible(x)).length;$("#stat-locations").textContent=`${regions.length} / ${towns.length}`;}catch(error){console.error(error);}}
 
 async function loadLocations(){try{[regions,towns]=await Promise.all([getAllRegionsAdmin(),getAllTownsAdmin()]);selectedRegion=selectedRegion||regions[0]?.id||"";renderLocations();}catch(error){console.error(error);$("#regions-admin-list").replaceChildren(make("div","notice notice-error","تعذر تحميل المناطق والبلدات."));}}
 function renderLocations(){const select=$("#town-region");select.replaceChildren(new Option("اختر المنطقة",""));regions.forEach(x=>select.add(new Option(x.nameAr,x.id)));const regionList=$("#regions-admin-list");regionList.replaceChildren();regions.forEach(item=>{const row=make("div",`compact-item ${item.id===selectedRegion?"selected":""}`),pick=button(item.nameAr,"compact-name",()=>{selectedRegion=item.id;renderLocations();}),actions=make("div","mini-actions");pick.append(make("small",null,item.nameEn));actions.append(button("تعديل","text-button",()=>editRegion(item)),button(item.isActive?"تعطيل":"تفعيل","text-button",()=>toggleRegion(item)));row.append(pick,actions);regionList.append(row);});const active=regions.find(x=>x.id===selectedRegion),townList=$("#towns-admin-list");$("#towns-title").textContent=active?`بلدات ${active.nameAr}`:"البلدات";townList.replaceChildren();const filtered=towns.filter(x=>x.regionId===selectedRegion);if(!filtered.length)townList.append(make("div","notice","لا توجد بلدات في هذه المنطقة."));filtered.forEach(item=>{const row=make("div","compact-item"),copy=make("div","compact-copy"),actions=make("div","mini-actions");copy.append(make("strong",null,item.nameAr),make("small",null,item.nameEn));actions.append(button("تعديل","text-button",()=>editTown(item)),button(item.isActive?"تعطيل":"تفعيل","text-button",()=>toggleTown(item)));row.append(copy,actions);townList.append(row);});}
@@ -42,7 +44,38 @@ $("#town-form").addEventListener("submit",async event=>{event.preventDefault();c
 
 loginForm.addEventListener("submit",async event=>{event.preventDefault();loginStatus.textContent="جارٍ تسجيل الدخول…";try{await signInWithEmailAndPassword(auth,$("#email").value,$("#password").value);}catch(error){console.error(error);loginStatus.textContent="بيانات الدخول غير صحيحة أو طريقة Email/Password غير مفعّلة.";}});
 $("#logout").addEventListener("click",()=>signOut(auth));
-onAuthStateChanged(auth,async user=>{clearTraffic();if(!user){currentAdmin=null;dashboard.classList.add("hidden");loginForm.classList.remove("hidden");return;}try{const admin=await getDoc(doc(db,"admins",user.uid));if(!admin.exists()||admin.data().isActive!==true){loginStatus.textContent="هذا الحساب لا يملك صلاحية الإدارة.";await signOut(auth);return;}currentAdmin=user;void loadTraffic();loginForm.classList.add("hidden");dashboard.classList.remove("hidden");$("#admin-email").textContent=user.email;await Promise.all([loadRequests(),loadReports(),loadStats()]);}catch(error){console.error(error);loginStatus.textContent="تعذر التحقق من صلاحية الإدارة.";await signOut(auth);}});
+let healthRun = 0;
+function resetHealth() {
+  healthRun++;
+  $("#health-content").replaceChildren();
+  $("#health-status").textContent = "";
+  $("#health-refresh").disabled = false;
+}
+async function loadHealth() {
+  const admin = currentAdmin;
+  if (!admin || admin.uid !== auth.currentUser?.uid) return;
+  resetHealth();
+  const run = healthRun;
+  const valid = () => run === healthRun && currentAdmin === admin && auth.currentUser?.uid === admin.uid;
+  $("#health-refresh").disabled = true;
+  $("#health-status").textContent = "جارٍ مطابقة الاشتراكات بسجلات القبض…";
+  try {
+    const data = await Promise.all([getAllProvidersAdmin(), getAllProviderRequestsAdmin(), getAllTownsAdmin(), getAllCategoriesAdmin(), getAllRegionsAdmin()]);
+    if (!valid()) return;
+    const total = renderHealth($("#health-content"), ...data);
+    $("#stat-active").textContent = total;
+    $("#stat-providers").textContent = data[0].length;
+    $("#health-status").textContent = "آخر تحديث " + new Date().toLocaleString("ar-LB");
+  } catch (error) {
+    if (valid()) $("#health-status").textContent = "تعذّر تحميل الإحصاءات. تحقّق من الاتصال والصلاحيات وأعد المحاولة.";
+    console.error(error);
+  } finally {
+    if (valid()) $("#health-refresh").disabled = false;
+  }
+}
+$("#health-refresh").addEventListener("click", loadHealth);
+$('[data-panel="health-panel"]').addEventListener("click", loadHealth);
+onAuthStateChanged(auth,async user=>{resetHealth();currentAdmin=null;dashboard.classList.add("hidden");clearTraffic();if(!user){currentAdmin=null;dashboard.classList.add("hidden");loginForm.classList.remove("hidden");return;}try{const admin=await getDoc(doc(db,"admins",user.uid));if(auth.currentUser?.uid!==user.uid)return;if(!admin.exists()||admin.data().isActive!==true){loginStatus.textContent="هذا الحساب لا يملك صلاحية الإدارة.";await signOut(auth);return;}currentAdmin=user;if(!$("#health-panel").classList.contains("hidden"))void loadHealth();void loadTraffic();loginForm.classList.add("hidden");dashboard.classList.remove("hidden");$("#admin-email").textContent=user.email;await Promise.all([loadRequests(),loadReports(),loadStats()]);}catch(error){console.error(error);loginStatus.textContent="تعذر التحقق من صلاحية الإدارة.";await signOut(auth);}});
 
 const specialtyForm = $("#specialty-admin-form");
 const specialtySearch = $("#specialty-admin-search");
