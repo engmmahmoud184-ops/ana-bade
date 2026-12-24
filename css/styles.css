@@ -57,3 +57,25 @@ footer { min-height:5rem; display:flex; justify-content:space-between; align-ite
 @media(max-width:34rem){.site-shell{width:min(100% - 1.25rem,72rem)}.site-header{min-height:5rem}.brand-mark{width:3.4rem;height:3.4rem}.brand-name{font-size:1.05rem}.header-note{display:none}.hero{padding-block:3.5rem}h1{font-size:clamp(3.1rem,17vw,4.8rem)}.panel-heading{display:block}.panel-heading>p{margin-top:.7rem;text-align:right}.region-grid{grid-template-columns:1fr}.towns-heading{align-items:flex-start;flex-direction:column;gap:1rem}.town-search div{grid-template-columns:1fr}.town-search button{min-height:3rem}.categories-heading h1,.specialties-heading h1,.providers-heading h1{font-size:clamp(2.6rem,13vw,4rem)}.category-card{min-height:7.5rem}.category-symbol{width:3.2rem;height:3.2rem}.specialty-row{grid-template-columns:auto 1fr}.specialty-action{grid-column:2}.selection-summary{grid-template-columns:1fr}.selection-summary div+div{border-top:1px solid rgba(255,255,255,.2);border-right:0}.provider-card-top{grid-template-columns:auto 1fr}.profile-link{grid-column:2}.contact-actions{display:grid;grid-template-columns:1fr 1fr}.map-button{grid-column:1/-1}.profile-hero{grid-template-columns:1fr;padding:1.4rem;box-shadow:.6rem .6rem 0 var(--lime)}.profile-avatar{width:5rem;height:5rem;font-size:2rem}.profile-heading h1{font-size:2.4rem}footer{align-items:flex-start;flex-direction:column;justify-content:center;padding-block:1.2rem}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 .brand-name small,.region-card small,.town-row small,.region-number,.category-copy>span,.specialty-index,.specialty-copy small{font-family:var(--font-ui)}
+
+/* Shared text contrast for the site and Android pages. */
+html:root {
+  --ink: #142e26;
+  --muted: #465d54;
+  --brand-dark: #073d2c;
+  --text-link: #006b43;
+  --field-text: #263d34;
+  --hint-text: #60736a;
+}
+body :where(p, small, label, input, textarea, select, td) { font-weight: 500; }
+body :is(.section-intro,.panel-heading,.smart-search-copy,.campaign-copy) :is(h1,h2),
+body .search-field-label { color: var(--brand-dark); }
+body :is(p,li) > a:not([class]), body .breadcrumbs a { color: var(--text-link); }
+body .smart-combobox input { color: var(--field-text); }
+body :is(input,textarea)::placeholder,
+body.home-page .smart-combobox input::placeholder {
+  color: var(--hint-text);
+  font-weight: 600;
+  opacity: 1;
+}
+body.home-page .smart-search-copy { margin-block-end: .8rem; }
