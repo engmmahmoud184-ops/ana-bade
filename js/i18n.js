@@ -171,6 +171,32 @@
     root.querySelectorAll?.("[placeholder]").forEach(el => { if (!el.dataset.arPlaceholder) el.dataset.arPlaceholder = el.placeholder; el.placeholder = translateText(el.placeholder); });
     root.querySelectorAll?.("[aria-label]").forEach(el => { if (!el.dataset.arLabel) el.dataset.arLabel = el.getAttribute("aria-label"); el.setAttribute("aria-label", translateText(el.getAttribute("aria-label"))); });
   };
+  function showPlayLinks(lang) {
+    const stats = document.querySelector(".home-page .live-stats");
+    if (!stats) return;
+    if (/^\/app(?:\/|$)/.test(location.pathname) || matchMedia("(display-mode: standalone)").matches) return;
+    const en = lang === "en";
+    const url = "https://play.google.com/store/apps/details?id=com.anabadde.app";
+    const label = en ? "Get ANA BADDE on Google Play" : "حمّل أنا بدي من Google Play";
+    const badge = `<a class="play-download" href="${url}"><img width="646" height="250" loading="lazy" src="/assets/google-play-${lang}.png" alt="${label}"></a>`;
+    const style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "/css/play-promo.css?v=1";
+    document.head.append(style);
+    stats.insertAdjacentHTML("afterend", `
+      <section class="play-promo" aria-labelledby="play-title">
+        <div class="play-copy">
+          <h2 id="play-title">${en ? "ANA BADDE in your pocket" : "أنا بدي صار بجيبتك"}</h2>
+          <p>${en ? "Find local services across Lebanon by voice or text. Free on Android." : "بصوتك أو بالكتابة، لاقي خدمات بكل لبنان. حمّل التطبيق مجاناً على أندرويد."}</p>
+          ${badge}
+        </div>
+        <div class="play-art" aria-hidden="true">
+          <div class="play-phone"><img loading="lazy" src="/assets/app-512.png" alt=""><b>ANA BADDE</b></div>
+        </div>
+        <div class="play-scan"><img loading="lazy" src="/assets/play-qr.png" alt="" width="144" height="144">${en ? "Scan to download" : "امسح الرمز للتحميل"}</div>
+      </section>`);
+  }
+
   const apply = () => {
     const lang = language(); document.documentElement.lang = lang; document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
     document.body.classList.toggle("language-en", lang === "en");
@@ -181,6 +207,7 @@
       footer.classList.toggle("site-footer", !isAdminPage);
     });
     translateTree(document.body);
+    if (!isAdminPage) showPlayLinks(lang);
     const header = document.querySelector(".site-header");
     if (header && !isAdminPage && document.body.classList.contains("public-inner-page")) {
       header.innerHTML = '<a class="brand" href="index.html" aria-label="أنا بدي - الصفحة الرئيسية"><span class="brand-mark" aria-hidden="true">أ</span><span class="brand-name">أنا بدي <small lang="en">ANA BADDE</small></span></a><nav class="main-nav" aria-label="التنقل الرئيسي"><a href="index.html#smart-search-title"><span class="nav-icon" aria-hidden="true">⌕</span>ابحث</a><a href="index.html#popular-title"><span class="nav-icon" aria-hidden="true">▦</span>الخدمات</a><a href="index.html#regions-title"><span class="nav-icon" aria-hidden="true">⌖</span>المناطق</a></nav><div class="header-actions"><a class="header-cta" href="add-service.html"><span class="header-cta-icon" aria-hidden="true">＋</span><span class="desktop-label">أضف خدمتك</span><span class="mobile-label">سجّل</span></a><button class="language-toggle" type="button" aria-label="التبديل إلى الإنجليزية">English</button></div>';

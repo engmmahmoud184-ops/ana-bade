@@ -1,0 +1,51 @@
+.play-promo {
+  display:grid;
+  grid-template-columns: 1.55fr 1fr auto;
+  align-items:center;
+  isolation:isolate;
+  overflow:hidden;
+  padding:0 5%;
+  margin:0 0 1.5rem;
+  border-radius:1.5rem;
+  background:linear-gradient(115deg,#06392f,#00684c);
+  color:white;
+}
+.play-copy {padding:2rem 0;z-index:1}
+.play-copy h2 {font-size:clamp(1.6rem,3vw,2.45rem);line-height:1.3;color:white;margin:0}
+.play-copy p {color:#def9ed;margin:.6rem 0 1rem;max-width:26rem;line-height:1.65}
+.play-promo .play-download {display:block;width:11rem;margin:-.65rem}
+.play-promo .play-download img {display:block;width:100%;height:auto}
+.play-download:hover {filter:brightness(1.2)}
+.play-art {position:relative;align-self:stretch;display:grid;place-items:center}
+.play-art:before {
+  content:"";width:16rem;aspect-ratio:1;position:absolute;top:22%;border-radius:50%;
+  background:#65efad55;box-shadow:0 0 0 2rem #79fbc123,0 0 0 4rem #79fbc115,0 0 0 6rem #79fbc10a
+}
+.play-phone {
+  position:absolute;top:14%;width:10rem;height:20rem;border:5px solid #111c20;
+  background:linear-gradient(150deg,#fff,#d9f9eb);border-radius:1.65rem;
+  box-shadow:0 0 0 2px #a9bbb6,0 1rem 2rem #00281f88;
+  transform:rotate(10deg);display:flex;align-items:center;flex-direction:column;
+  color:#064d38;font:bold 1rem Arial;letter-spacing:.04em;
+}
+.play-phone:before {content:"";background:#111c20;width:31%;height:.6rem;border-radius:2rem;margin:.55rem 0 2rem}
+.play-phone img {width:54%;border-radius:22%;margin-bottom:.8rem;box-shadow:0 .45rem 1rem #07432c19}
+.play-scan {display:grid;justify-items:center;font-size:.9rem;gap:.5rem;font-weight:bold;z-index:1}
+.play-scan img {width:9rem;height:auto;border-radius:.8rem}
+@media(max-width:58rem){
+  .play-scan {display:none}
+  .play-promo {grid-template-columns:1.5fr 1fr}
+}
+@media(max-width:40rem){
+  .play-promo {grid-template-columns: 68% 32%;border-radius:1rem}
+  .play-copy {padding:1.4rem 0}
+  .play-copy h2 {font-size:1.25rem}
+  .play-copy p {font-size:.88rem}
+  .play-phone {width:7.5rem;top:22%;inset-inline-start:16%;font-size:.73rem}
+  .play-art:before {width:10rem}
+  .play-phone:before {margin-bottom:1rem}
+}
+@media(max-width:40rem){
+  .play-phone {width:min(30vw,7.5rem);inset-inline-start:24%}
+  [dir="rtl"] .play-phone {transform:rotate(-10deg)}
+}
