@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "راسلنا عبر البريد الإلكتروني":"Email us",
     "رمز الخصم":"Discount code",
     "أدخل رمزًا صالحًا لتحصل على خصم 5 دولارات على رسوم التسجيل.":"Enter a valid code for USD 5 off your registration fee.",
     "مرّات التواصل":"Contact actions",
@@ -138,6 +139,7 @@
           <h2>لأصحاب الخدمات</h2>
           <a href="referral.html">دخول المندوب</a>
           <a href="contact.html">تواصل معنا</a>
+          <a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a>
         </section>
       </div>
       <a class="footer-cta" href="add-service.html">أضف خدمتك إلى الدليل</a>
@@ -150,7 +152,7 @@
         <a href="disclaimer.html">إخلاء المسؤولية</a>
       </nav>
     </div>`;
-  const compactFooterHtml = '<span>© 2026 ANA BADDE · لبنان / Lebanon</span><nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimer.html">Disclaimer</a><a href="contact.html">Contact & Reports</a></nav>';
+  const compactFooterHtml = '<span>© 2026 ANA BADDE · لبنان / Lebanon</span><nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimer.html">Disclaimer</a><a href="contact.html">Contact & Reports</a><a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a></nav>';
   const language = () => localStorage.getItem("anaBadeLanguage") === "en" ? "en" : "ar";
   const westernDigits = value => String(value).replace(/[٠-٩]/g, digit => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(digit)]);
   const translateText = value => {

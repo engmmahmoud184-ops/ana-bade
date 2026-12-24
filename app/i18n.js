@@ -1,5 +1,6 @@
 (() => {
-  const translations = { ...{"عند إرسال بلاغ، قد نجمع اسمك ووسيلة التواصل معك وتفاصيل البلاغ ورابط الصفحة المعنيّة.":"When you send a report, we may collect your name, contact details, the report and the relevant page URL.","نحفظ البيانات لدى مزوّدي خدمات سحابية ولا نبيع بياناتك الشخصية. يعرض الدليل معلومات التواصل العامة لمقدّمي الخدمات.":"We store data with cloud providers and do not sell your personal data. The directory displays public contact information for providers."},
+  const translations = {
+    "راسلنا عبر البريد الإلكتروني":"Email us", ...{"عند إرسال بلاغ، قد نجمع اسمك ووسيلة التواصل معك وتفاصيل البلاغ ورابط الصفحة المعنيّة.":"When you send a report, we may collect your name, contact details, the report and the relevant page URL.","نحفظ البيانات لدى مزوّدي خدمات سحابية ولا نبيع بياناتك الشخصية. يعرض الدليل معلومات التواصل العامة لمقدّمي الخدمات.":"We store data with cloud providers and do not sell your personal data. The directory displays public contact information for providers."},
     "رمز الخصم":"Discount code",
     "أدخل رمزًا صالحًا لتحصل على خصم 5 دولارات على رسوم التسجيل.":"Enter a valid code for USD 5 off your registration fee.",
     "مرّات التواصل":"Contact actions",
@@ -136,6 +137,7 @@
 
 
           <a href="contact.html">تواصل معنا</a>
+          <a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a>
         </section>
       </div>
 
@@ -148,7 +150,7 @@
         <a href="disclaimer.html">إخلاء المسؤولية</a>
       </nav>
     </div>`;
-  const compactFooterHtml = '<span>© 2026 ANA BADDE · لبنان / Lebanon</span><nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimer.html">Disclaimer</a><a href="contact.html">Contact & Reports</a></nav>';
+  const compactFooterHtml = '<span>© 2026 ANA BADDE · لبنان / Lebanon</span><nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimer.html">Disclaimer</a><a href="contact.html">Contact & Reports</a><a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a></nav>';
   const language = () => localStorage.getItem("anaBadeLanguage") === "en" ? "en" : "ar";
   const westernDigits = value => String(value).replace(/[٠-٩]/g, digit => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(digit)]);
   const translateText = value => {
