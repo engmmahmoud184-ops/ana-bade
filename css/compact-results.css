@@ -18,3 +18,31 @@
   body.compact-results .site-header {margin-bottom:.5rem!important}
   .compact-results #providers {gap:.65rem!important}
 }
+.compact-results #providers .result-town-label {
+  color:#075739!important;font-size:1rem!important;font-weight:750;
+  line-height:1.5;margin:.15rem 0 .45rem;overflow-wrap:anywhere
+}
+.result-town-label::before {
+  content:"";display:inline-block;width:1em;height:1em;margin-inline-end:.28em;
+  vertical-align:-.14em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23057950'%3E%3Cpath d='M12 1a9 9 0 0 0-9 9c0 6 9 13 9 13s9-7 9-13a9 9 0 0 0-9-9'/%3E%3Ccircle cx='12' cy='10' r='3.5' fill='white'/%3E%3C/svg%3E")
+}
+@media(max-width:48rem){
+  .compact-results #providers .provider-card {
+    display:grid!important;grid-template-columns:clamp(5rem,24vw,7rem) minmax(0,1fr);
+    grid-template-rows:1fr 1fr auto;gap:0 .8rem!important;padding:.7rem!important;
+    min-height:0!important;align-items:center;text-align:start!important;border-radius:1rem!important
+  }
+  #providers .provider-card .provider-logo-link {grid-area:1/1/3/2;padding:0!important;aspect-ratio:auto!important;height:clamp(4.5rem,21vw,6rem)!important;max-height:none!important;width:100%!important;margin:0!important}
+  #providers .provider-card .provider-avatar {
+    display:grid!important;place-items:center;width:100%!important;height:clamp(4.5rem,21vw,6rem)!important;max-height:none!important;
+    min-height:0!important;aspect-ratio:1!important;margin:0!important;padding:.24rem!important;
+    border-radius:.8rem!important;background-size:contain!important;background-repeat:no-repeat!important
+  }
+  #providers .provider-avatar .generated-logo-mark {margin:0!important}
+  #providers .provider-avatar :is(strong,small) {display:none!important}
+  #providers .provider-card h2 {grid-area:1/2/3/3;min-height:0!important;margin:0!important;text-align:start!important;overflow-wrap:anywhere;line-height:1.4!important}
+  #providers .provider-card h2:has(+ .result-town-label) {grid-row:1;align-self:end}
+  .compact-results #providers .result-town-label {grid-area:2/2;align-self:start;text-align:start;margin:.2rem 0 0}
+  #providers .provider-card .contact-actions {grid-area:3/1/4/3;margin:.55rem 0 0!important;width:100%}
+  #providers .contact-actions .contact-button {min-height:44px!important;padding:.45rem .25rem!important}
+}

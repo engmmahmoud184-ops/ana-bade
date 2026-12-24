@@ -35,19 +35,25 @@ const question = () => missing === "location" ? text("بأي بلدة أو من�
   : missing === "service" ? text("شو الخدمة اللي بدّك ياها؟", "What service do you need?")
   : text("قل مثلاً «بدي طبيب أسنان بالمرج»", "Try “I need a dentist in Al Marj”");
 
-function closeVoice() {
-  releaseAudio();
-  clearTimeout(timer);
-  document.dispatchEvent(new Event("voice-cancel"));
+function releaseSession() {
   const session = active;
   active = null;
-  result.close();
-  session?.abort();
+  if (session) {
+    session.onstart = session.onspeechstart = session.onresult = session.onerror = session.onend = null;
+    try { session.abort(); } catch { try { session.stop(); } catch {} }
+  }
+  releaseAudio();
+}
+
+function closeVoice() {
+  releaseSession();
+  clearTimeout(timer);
+  document.dispatchEvent(new Event("voice-cancel"));
+  if (result.open) result.close();
 }
 
 function offerManualSearch() {
-  releaseAudio();
-  active = null;
+  releaseSession();
   result.dataset.state = "manual";
   status.textContent = text("تعذّر الاستماع", "Voice search unavailable");
   transcript.textContent = known;
@@ -127,8 +133,7 @@ async function startListening(arabicPlace = false) {
       clearTimeout(deadline);
       deadline = setTimeout(() => {
         if (active !== session) return;
-        session.onend();
-        try { session.abort(); } catch {}
+        finishListening();
       }, ms);
     }
     session.onstart = () => {
@@ -153,15 +158,17 @@ async function startListening(arabicPlace = false) {
       const heard = entries.map(entry => entry[0].transcript.trim()).join(" ").trim();
       transcript.textContent = [known, heard].filter(Boolean).join(" · ");
       finalText = entries.every(entry => entry.isFinal) ? heard : "";
-      if (heard) armTimeout(finalText ? 2500 : 4500);
+      if (finalText) {
+        // The transcript is complete. Do not wait for the browser to release the mic.
+        finishListening();
+      } else if (heard) armTimeout(4500);
     };
     session.onerror = () => {
       if (active === session) offerManualSearch();
     };
-    session.onend = () => {
+    function finishListening() {
       if (active !== session) return;
-      releaseAudio();
-      active = null;
+      releaseSession();
       if (!finalText) return offerManualSearch();
       result.dataset.state = "processing";
       status.textContent = text("عم نحدّد طلبك…", "Matching your request…");
@@ -170,7 +177,8 @@ async function startListening(arabicPlace = false) {
         promptUser(text("ما قدرنا نكمّل البحث. جرّب من جديد أو كمّل بالكتابة.", "Search timed out. Try again or continue typing."));
       }, 8000);
       document.dispatchEvent(new CustomEvent("voice-query", { detail:{text:finalText, missing, respond} }));
-    };
+    }
+    session.onend = finishListening;
     armTimeout(15000);
     session.start();
   } catch (error) {
@@ -198,5 +206,7 @@ if ((!mobileDevice || androidChrome || (iphoneSafari && AudioEngine)) && Recogni
     document.querySelector(missing === "location" ? "#location-search" : "#service-search").focus();
   });
   result.addEventListener("cancel", event => { event.preventDefault(); closeVoice(); });
-  window.addEventListener("pagehide", () => { if (result.open) closeVoice(); });
+  document.querySelector("#smart-search-form")?.addEventListener("submit", closeVoice, true);
+  window.addEventListener("pagehide", closeVoice);
+  window.addEventListener("pageshow", event => { if (event.persisted) closeVoice(); });
 }
