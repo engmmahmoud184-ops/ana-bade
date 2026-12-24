@@ -508,7 +508,7 @@ function applyDirectory(data) {
   if (!ready) {
     ready = true;
     submitButton.disabled = false;
-    status.textContent = language() === "en" ? "Start typing and choose from the suggestions." : "بلّش كتابة واختار من الاقتراحات.";
+    status.textContent = "";
   }
   if (selectedService) selectedService = serviceItems.find(item => item.type === selectedService.type && item.id === selectedService.id) || null;
   if (selectedLocation) selectedLocation = locationItems.find(item => item.type === selectedLocation.type && item.id === selectedLocation.id) || null;

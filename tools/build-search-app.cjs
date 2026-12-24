@@ -20,7 +20,7 @@ for (const page of pages) {
     .replace(/<link rel="manifest"[^>]+>/g,'<meta name="robots" content="noindex">')
     .replace(/(href="|src="|url\(")(assets|css|js)\//g,"$1/$2/")
     .replaceAll("/js/i18n.js?v=10.1.10","/app/i18n.js?v=1")
-    .replaceAll("/js/smart-search.js?v=10.11","/app/smart-search.js?v=1");
+    .replaceAll("/js/smart-search.js?v=10.12","/app/smart-search.js?v=2");
   if (page==="privacy") html=html.replace(/<!--website-only-->[\s\S]*?<!--\/website-only-->/g,"");
   if (!html.includes("/app/i18n.js") || /add-service|referral\.html|whish|اشتراك|رمز الخصم|سجّل خدمتك/i.test(html)) throw Error(page);
   write(page+".html",html);

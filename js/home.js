@@ -42,11 +42,20 @@ async function loadPopularExamples(providers) {
     b.count - a.count || localizedName(a.specialty).localeCompare(localizedName(b.specialty), isEnglish() ? "en" : "ar"));
   const examples = [];
   const usedTowns = new Set();
-  for (const example of ranked) {
-    if (usedTowns.has(example.town.id)) continue;
-    usedTowns.add(example.town.id);
-    examples.push(example);
-    if (examples.length === 4) break;
+  const usedCategories = new Set();
+  const usedSpecialties = new Set();
+  // Keep towns unique. Prefer different categories, then different specialties.
+  for (const pass of ["category", "specialty", "town"]) {
+    for (const example of ranked) {
+      if (examples.length === 2) break;
+      if (usedTowns.has(example.town.id)) continue;
+      if (pass === "category" && usedCategories.has(example.categoryId)) continue;
+      if (pass === "specialty" && usedSpecialties.has(example.specialty.id)) continue;
+      usedTowns.add(example.town.id);
+      usedCategories.add(example.categoryId);
+      usedSpecialties.add(example.specialty.id);
+      examples.push(example);
+    }
   }
   if (!examples.length) return;
   searchExamples.replaceChildren();
