@@ -49,18 +49,14 @@ function distanceFromTown(origin, town) {
     Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
 }
 
-function groupHeading(title, count, description, className = "") {
+function groupHeading(title, count) {
   const heading = document.createElement("div");
-  heading.className = `providers-group-heading ${className}`.trim();
-  const copy = document.createElement("div");
+  heading.className = "providers-group-heading";
   const name = document.createElement("h2");
-  const detail = document.createElement("p");
   const badge = document.createElement("b");
   name.textContent = title;
-  detail.textContent = description;
   badge.textContent = String(count);
-  copy.append(name, detail);
-  heading.append(copy, badge);
+  heading.append(name, badge);
   return heading;
 }
 
@@ -175,22 +171,17 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
       if (expanded && providers.length) {
         const message = document.querySelector("#expanded-search");
         message.textContent = isEnglish() ? `No results in ${localizedName(place)}.` : `ما لقينا نتائج في ${localizedName(place)}.`;
-        if (searchTerm && !matchingCount) {
-          message.textContent += isEnglish() ? ` “${searchTerm}” unconfirmed.` : ` «${searchTerm}» غير مؤكّد.`;
-        }
         message.hidden = false;
       }
 
       const townName = localizedName(towns.find(town => town.id === selectedTown) || scope);
       document.querySelector("#providers-title").textContent = isEnglish() ? `${serviceLabel} in ${townName}` : `${serviceLabel} في ${townName}`;
-      document.querySelector("#providers-subtitle").textContent = !providers.length
-        ? ""
-        : searchTerm
-        ? (matchingCount
-          ? (isEnglish() ? `Providers offering “${searchTerm}” appear first, followed by other options in the specialty.` : `الأسماء التي ذكرت «${searchTerm}» تظهر أولاً، وبعدها بقية خيارات الاختصاص.`)
-          : (isEnglish() ? `No provider confirmed “${searchTerm}” here yet. Showing other options in the specialty.` : `لا يوجد مقدم خدمة أكّد «${searchTerm}» هنا حالياً، لذلك نعرض بقية خيارات الاختصاص.`))
-        : (isEnglish() ? "Choose a provider and contact them directly." : "اختار مقدم الخدمة وتواصل معه مباشرة.");
-      document.querySelector("#providers-count").textContent = `${providers.length.toLocaleString("en-US")} ${isEnglish() ? (providers.length === 1 ? "option available" : "options available") : (providers.length === 1 ? "خيار متاح" : "خيارات متاحة")}`;
+      const subtitle = document.querySelector("#providers-subtitle");
+      const termLabel = "\u2068" + searchTerm + "\u2069";
+      subtitle.textContent = !providers.length || !searchTerm ? "" : matchingCount
+        ? (isEnglish() ? `Matches for “${termLabel}” (${matchingCount})` : `نتائج مطابقة لـ «${termLabel}» (${matchingCount})`)
+        : (isEnglish() ? `“${termLabel}” unconfirmed · Alternatives` : `«${termLabel}» غير مؤكّد · خيارات بديلة`);
+      document.querySelector("#providers-count").textContent = String(providers.length);
       container.innerHTML = "";
       container.removeAttribute("aria-busy");
 
@@ -210,12 +201,8 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
         container.append(browseTowns);
       } else {
         rankedProviders.forEach(({ provider, score }, index) => {
-          if (!expanded && searchTerm && index === 0 && matchingCount > 0) {
-            container.append(groupHeading(isEnglish() ? `Best matches for “${searchTerm}”` : `الأكثر مطابقة لـ «${searchTerm}»`, matchingCount, isEnglish() ? "These providers listed this product or service." : "هذه الأسماء أضافت هذا المنتج أو الخدمة ضمن ما تقدّمه.", "is-matched"));
-          }
-          if (searchTerm && index === matchingCount && (!expanded || matchingCount > 0)) {
-            const otherCount = providers.length - matchingCount;
-            if (otherCount > 0) container.append(groupHeading(isEnglish() ? "Other options in this specialty" : "خيارات أخرى ضمن الاختصاص", otherCount, isEnglish() ? "They may also be suitable, but have not listed this item." : "قد تكون مناسبة أيضاً، لكنها لم تضف هذا البند ضمن معلوماتها."));
+          if (matchingCount && index === matchingCount) {
+            container.append(groupHeading(isEnglish() ? "Other options" : "خيارات أخرى", providers.length - matchingCount));
           }
           const card = document.createElement("article");
           card.className = `provider-card${score > 0 ? " provider-card-matched" : ""}`;
