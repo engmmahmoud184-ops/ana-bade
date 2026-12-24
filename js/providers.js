@@ -63,7 +63,8 @@ function groupHeading(title, count) {
 function actionLink(label, href, className, icon, external = false) {
   if (!href) return "";
   const target = external ? ' target="_blank" rel="noopener"' : "";
-  return `<a class="contact-button ${className}" href="${href}" aria-label="${label}"${target}><span class="contact-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
+  const shortLabel = className === "whatsapp-button" ? (isEnglish() ? "WhatsApp" : "واتساب") : (isEnglish() ? "Call" : "اتصال");
+  return `<a class="contact-button ${className}" href="${href}" aria-label="${label}"${target}><span class="contact-icon" aria-hidden="true">${icon}</span><span>${shortLabel}</span></a>`;
 }
 
 const phoneIcon = '<svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 10.8c1.7 3.3 3.3 4.9 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.7 21 3 13.3 3 3.7c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2.2 2.2Z"/></svg>';
