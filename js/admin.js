@@ -1,5 +1,5 @@
 import { isProviderVisible } from "./listing-term.js";
-import { renderHealth } from "./subscription-health.js?v=1";
+import { renderHealth } from "./subscription-health.js?v=2";
 import { openRequestEditor } from "./request-editor.js?v=1";
 import { clearTraffic, loadTraffic } from "./admin-traffic.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
@@ -60,7 +60,11 @@ async function loadHealth() {
   $("#health-refresh").disabled = true;
   $("#health-status").textContent = "جارٍ مطابقة الاشتراكات بسجلات القبض…";
   try {
-    const data = await Promise.all([getAllProvidersAdmin(), getAllProviderRequestsAdmin(), getAllTownsAdmin(), getAllCategoriesAdmin(), getAllRegionsAdmin()]);
+    const data = await Promise.all([
+      getAllProvidersAdmin(), getAllProviderRequestsAdmin(), getAllTownsAdmin(), getAllCategoriesAdmin(), getAllRegionsAdmin(),
+      import("./services/referral-accounts-service.js?v=10.1.9").then(m => m.getReferralAccountsAdmin()),
+      import("./services/referral-payouts-service.js?v=10.1.4").then(async m => (await m.getReferralPayoutsAdmin()).filter(m.isReferralPayoutPaid))
+    ]);
     if (!valid()) return;
     const total = renderHealth($("#health-content"), ...data);
     $("#stat-active").textContent = total;
