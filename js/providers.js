@@ -2,7 +2,7 @@ import { getActiveTownsByRegion, getAllActiveTowns, getTownById } from "./servic
 import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
 import { getSpecialtyById } from "./services/specialties-service.js";
-import { getVisibleCategoryProviders, townIdVariants } from "./services/providers-service.js?v=10.1.1";
+import { getVisibleCategoryProviders, townIdVariants } from "./services/providers-service.js?v=10.2";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { normalizeSearch, showNotice } from "./ui.js";
 
@@ -89,15 +89,33 @@ function createGeneratedLogo(element, name, service) {
   element.append(mark, title, subtitle);
 }
 
+const logos = window.IntersectionObserver && new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    target.style.backgroundImage = target.dataset.logo;
+    logos.unobserve(target);
+  }
+}, {rootMargin:"320px"});
+
+async function loadLabels() {
+  const directory = await fetch("/js/search-directory.json?v=1", {signal:window.AbortSignal?.timeout?.(1500)})
+    .then(response => response.json()).catch(() => null);
+  const find = (key, id, fallback) => directory?.[key]?.find?.(item => item.id === id) || fallback(id);
+  return Promise.all([
+    townId ? find("towns", townId, getTownById) : nationwide ? {nameAr:"لبنان", nameEn:"Lebanon"} : find("regions", regionId, getRegionById),
+    find("categories", categoryId, getCategoryById),
+    specialtyId ? find("specialties", specialtyId, getSpecialtyById) : null
+  ]);
+}
+
 if ((!townId && !regionId && !nationwide) || !categoryId) {
   showNotice(container, "الاختيارات غير مكتملة.", "ارجع واختر الفئة والمنطقة والبلدة أولاً.", true);
 } else {
   try {
-    const [place, category, specialty, candidatesForService] = await Promise.all([
-      townId ? getTownById(townId) : nationwide ? { nameAr:"لبنان", nameEn:"Lebanon" } : getRegionById(regionId),
-      getCategoryById(categoryId),
-      specialtyId ? getSpecialtyById(specialtyId) : null,
-      getVisibleCategoryProviders(categoryId, specialtyId)
+    const [[place, category, specialty], candidatesForService, regionTowns] = await Promise.all([
+      loadLabels(),
+      getVisibleCategoryProviders(categoryId, specialtyId),
+      townId ? null : nationwide ? getAllActiveTowns() : getActiveTownsByRegion(regionId)
     ]);
     if (!place || !category || (specialtyId && !specialty)) throw new Error("Selection not found");
     const parentId = townId ? place.regionId : regionId;
@@ -115,9 +133,10 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
     if (regionalSearch) {
       const [area, activeTowns] = await Promise.all([
         expanded ? getRegionById(parentId) : place,
-        nationwide ? getAllActiveTowns() : getActiveTownsByRegion(parentId)
+        regionTowns || getActiveTownsByRegion(parentId)
       ]);
       scope = area || place;
+      const origin = activeTowns.find(town => town.id === townId) || place;
       towns = activeTowns.sort((a, b) => localizedName(a).localeCompare(localizedName(b), isEnglish() ? "en" : "ar"));
       const byId = new Map(towns.map(town => [town.id, town]));
       const aliases = new Map();
@@ -136,8 +155,8 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
         return true;
       }).sort((a, b) => {
         if (expanded) {
-          const distanceA = distanceFromTown(place, townByProvider.get(a.id));
-          const distanceB = distanceFromTown(place, townByProvider.get(b.id));
+          const distanceA = distanceFromTown(origin, townByProvider.get(a.id));
+          const distanceB = distanceFromTown(origin, townByProvider.get(b.id));
           if (distanceA !== distanceB) return distanceA - distanceB;
         }
         return String(a.name || "").localeCompare(String(b.name || ""), "ar");
@@ -183,6 +202,7 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
         ? (isEnglish() ? `Matches for “${termLabel}” (${matchingCount})` : `نتائج مطابقة لـ «${termLabel}» (${matchingCount})`)
         : (isEnglish() ? `“${termLabel}” unconfirmed · Alternatives` : `«${termLabel}» غير مؤكّد · خيارات بديلة`);
       document.querySelector("#providers-count").textContent = String(providers.length);
+      logos?.disconnect();
       container.innerHTML = "";
       container.removeAttribute("aria-busy");
 
@@ -216,7 +236,12 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
           const providerName = provider.name || "مقدّم خدمة";
           if (provider.imageUrl) {
             avatar.classList.add("has-image");
-            avatar.style.backgroundImage = `url(${JSON.stringify(provider.imageUrl)})`;
+            const image = `url(${JSON.stringify(provider.imageUrl)})`;
+            if (!logos || index < 4) avatar.style.backgroundImage = image;
+            else {
+              avatar.dataset.logo = image;
+              logos.observe(avatar);
+            }
           } else {
             createGeneratedLogo(avatar, providerName, serviceLabel);
           }

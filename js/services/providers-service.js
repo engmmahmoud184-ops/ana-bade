@@ -5,8 +5,18 @@ import { isProviderVisible } from "../listing-term.js";
 let allActiveProvidersPromise;
 
 export async function getVisibleCategoryProviders(categoryId, specialtyId) {
-  const snapshot = await getDocs(query(collection(db, "providers"),
-    where("isActive", "==", true), where("categoryId", "==", categoryId)));
+  const providers = collection(db, "providers");
+  const filters = [where("isActive", "==", true), where("categoryId", "==", categoryId)];
+  let snapshot;
+  if (specialtyId) {
+    try {
+      snapshot = await getDocs(query(providers, ...filters, where("specialtyIds", "array-contains", specialtyId)));
+    } catch (error) {
+      if (error.code !== "failed-precondition") throw error;
+      console.warn("Specialty index unavailable, using category query");
+    }
+  }
+  snapshot ??= await getDocs(query(providers, ...filters));
   return snapshot.docs.map(item => ({ id:item.id, ...item.data() }))
     .filter(provider => isProviderVisible(provider) &&
       (!specialtyId || provider.specialtyIds?.includes(specialtyId)))
