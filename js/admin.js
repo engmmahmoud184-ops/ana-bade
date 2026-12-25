@@ -1,3 +1,4 @@
+import { clearBusinessReport, loadBusinessReport } from "./admin-business.js?v=1";
 import { reviewCollection } from "./collection-preview.js?v=1";
 import { isProviderVisible } from "./listing-term.js";
 import { renderHealth } from "./subscription-health.js?v=2";
@@ -87,7 +88,7 @@ async function loadHealth() {
 }
 $("#health-refresh").addEventListener("click", loadHealth);
 $('[data-panel="health-panel"]').addEventListener("click", loadHealth);
-onAuthStateChanged(auth,async user=>{resetHealth();currentAdmin=null;dashboard.classList.add("hidden");clearTraffic();if(!user){currentAdmin=null;dashboard.classList.add("hidden");loginForm.classList.remove("hidden");return;}try{const admin=await getDoc(doc(db,"admins",user.uid));if(auth.currentUser?.uid!==user.uid)return;if(!admin.exists()||admin.data().isActive!==true){loginStatus.textContent="هذا الحساب لا يملك صلاحية الإدارة.";await signOut(auth);return;}currentAdmin=user;if(!$("#health-panel").classList.contains("hidden"))void loadHealth();void loadTraffic();loginForm.classList.add("hidden");dashboard.classList.remove("hidden");$("#admin-email").textContent=user.email;await Promise.all([loadRequests(),loadReports(),loadStats()]);}catch(error){console.error(error);loginStatus.textContent="تعذر التحقق من صلاحية الإدارة.";await signOut(auth);}});
+onAuthStateChanged(auth,async user=>{resetHealth();currentAdmin=null;dashboard.classList.add("hidden");clearTraffic();clearBusinessReport();if(!user){currentAdmin=null;dashboard.classList.add("hidden");loginForm.classList.remove("hidden");return;}try{const admin=await getDoc(doc(db,"admins",user.uid));if(auth.currentUser?.uid!==user.uid)return;if(!admin.exists()||admin.data().isActive!==true){loginStatus.textContent="هذا الحساب لا يملك صلاحية الإدارة.";await signOut(auth);return;}currentAdmin=user;if(!$("#business-panel").classList.contains("hidden"))void loadBusinessReport();if(!$("#health-panel").classList.contains("hidden"))void loadHealth();void loadTraffic();loginForm.classList.add("hidden");dashboard.classList.remove("hidden");$("#admin-email").textContent=user.email;await Promise.all([loadRequests(),loadReports(),loadStats()]);}catch(error){console.error(error);loginStatus.textContent="تعذر التحقق من صلاحية الإدارة.";await signOut(auth);}});
 
 const specialtyForm = $("#specialty-admin-form");
 const specialtySearch = $("#specialty-admin-search");

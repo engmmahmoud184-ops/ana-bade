@@ -1,3 +1,4 @@
+import { trackProfile } from "./business-activity.js?v=1";
 import { getProviderById } from "./services/providers-service.js?v=10.1.0";
 import { isProviderVisible } from "./listing-term.js";
 import { getTownById } from "./services/towns-service.js";
@@ -317,6 +318,7 @@ if (!providerId) {
     specialties.filter(Boolean).forEach(item => { const tag = document.createElement("span"); tag.textContent = localizedName(item); tags.append(tag); });
     document.querySelector("#profile-specialties-block").hidden = !tags.children.length;
     profilePage.classList.remove("profile-pending");
+    if (!isAdminPreview) trackProfile(providerId);
     const sameAs = [provider.facebookUrl, provider.instagramUrl, provider.youtubeUrl, provider.tiktokUrl].filter(Boolean);
     const structuredData = {
       "@context":"https://schema.org", "@type":"LocalBusiness", name:providerName,

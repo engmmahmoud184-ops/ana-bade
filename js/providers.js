@@ -1,3 +1,4 @@
+import { trackCard } from "./business-activity.js?v=1";
 import { getActiveTownsByRegion, getAllActiveTowns, getTownById } from "./services/towns-service.js";
 import { getRegionById } from "./services/regions-service.js";
 import { getCategoryById } from "./services/categories-service.js";
@@ -254,6 +255,7 @@ if ((!townId && !regionId && !nationwide) || !categoryId) {
           }
           card.querySelector(".provider-logo-link").setAttribute("aria-label", `فتح بروفايل ${providerName}`);
           container.append(card);
+          trackCard(card,provider.id);
         });
       }
     }

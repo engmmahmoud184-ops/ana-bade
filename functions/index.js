@@ -50,5 +50,8 @@ exports.setReferralPassword = onCall(async request => {
   return { updated: true };
 });
 exports.teamCustomers = require("./team-customers").teamCustomers;
+const activity = require("./business-activity");
+exports.recordBusinessActivity = activity.recordBusinessActivity;
+exports.businessReport = activity.businessReport;
 exports.recordVisit = require("./traffic").recordVisit;
 exports.trafficReport = require("./traffic").trafficReport;
