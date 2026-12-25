@@ -69,7 +69,7 @@ service cloud.firestore {
       allow update: if validContactCount() && request.resource.data.clicks == resource.data.clicks + 1;
     }
     match /providerRequests/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','feeUsd','listingYears','paymentStatus','description','providedItems','imageUrl','imagePath','status','source','createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','videoUrl','referralCode','paymentReference','paymentDescription','feeUsd','listingYears','paymentStatus','description','providedItems','imageUrl','imagePath','status','source','createdAt'])
         && request.resource.data.keys().hasAll(['name','regionId','townId','categoryId','specialtyIds','phone','whatsapp','address','googleMapsUrl','websiteUrl','email','facebookUrl','instagramUrl','youtubeUrl','tiktokUrl','referralCode','paymentReference','paymentDescription','listingYears','paymentStatus','description','imageUrl','imagePath','status','source','createdAt'])
         && request.resource.data.status == 'pending' && request.resource.data.source == 'website'
         && request.resource.data.createdAt == request.time
@@ -84,6 +84,7 @@ service cloud.firestore {
         && validOptionalUrl(request.resource.data.instagramUrl)
         && validOptionalUrl(request.resource.data.youtubeUrl)
         && validOptionalUrl(request.resource.data.tiktokUrl)
+        && (!('videoUrl' in request.resource.data) || validOptionalUrl(request.resource.data.videoUrl))
         && request.resource.data.referralCode is string && request.resource.data.referralCode.size() <= 40
         && request.resource.data.paymentReference is string
         && (request.resource.data.paymentReference.matches('^[1-9][0-9]{7}$')

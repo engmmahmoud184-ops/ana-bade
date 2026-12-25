@@ -1,13 +1,18 @@
+import { businessVideo } from "./business-video.js?v=1";
 import { getActiveRegions } from "./services/regions-service.js";
 import { getActiveTownsByRegion } from "./services/towns-service.js";
 import { getActiveCategories } from "./services/categories-service.js";
 import { getActiveSpecialtiesByCategory } from "./services/specialties-service.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
 import { app } from "./firebase.js";
-import { submitProviderRequest } from "./services/provider-requests-service.js?v=10.0.9";
+import { submitProviderRequest } from "./services/provider-requests-service.js?v=11.6";
 import { createPaymentIdentity } from "./payment-reference.js?v=10.0.8";
 import { prepareBusinessImage } from "./prepare-business-image.js";
 
+if (document.documentElement.lang === "en" || window.AnaBadeI18n?.language() === "en") {
+  document.querySelector('label[for="video-url"]').textContent = "Business video (optional)";
+  document.querySelector("#video-help").textContent = "Full public video link from YouTube, Instagram, Facebook or TikTok.";
+}
 const form = document.querySelector("#provider-form");
 const region = document.querySelector("#region");
 const town = document.querySelector("#town");
@@ -207,6 +212,14 @@ form.addEventListener("submit", async event => {
   try {
     const code = referralInput.value.trim().toUpperCase();
     const en = document.documentElement.lang === "en";
+    const videoInput = document.querySelector("#video-url");
+    const video = businessVideo(videoInput.value);
+    if (videoInput.value.trim() && !video) {
+      status.textContent = en ? "Paste the full public video URL. Open short links in a browser and copy the final address." : "ضع رابط الفيديو العام الكامل. للرابط المختصر، افتحه بالمتصفّح وانسخ العنوان النهائي.";
+      videoInput.focus();
+      button.disabled = false;
+      return;
+    }
     let hasDiscount = false;
     if (code) {
       status.textContent = en ? "Checking your discount code…" : "جارٍ التحقّق من رمز الخصم…";
@@ -228,6 +241,7 @@ form.addEventListener("submit", async event => {
       address:document.querySelector("#address").value, googleMapsUrl:document.querySelector("#google-maps-url").value,
       websiteUrl, email:document.querySelector("#business-email").value,
       facebookUrl:document.querySelector("#facebook-url").value, instagramUrl:document.querySelector("#instagram-url").value,
+      videoUrl:video?.original || "",
       youtubeUrl:document.querySelector("#youtube-url").value, tiktokUrl:document.querySelector("#tiktok-url").value,
       referralCode:code, hasDiscount, paymentReference:identity.paymentReference, paymentDescription:identity.paymentDescription,
       description:document.querySelector("#description").value, providedItems:[...providedItems]

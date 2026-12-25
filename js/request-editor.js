@@ -1,3 +1,4 @@
+import { businessVideo } from "./business-video.js?v=1";
 import { collection, doc, getDocs, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { db } from "./firebase.js";
 import { getAllCategoriesAdmin, getAllSpecialtiesAdmin, getAllRegionsAdmin, getAllTownsAdmin } from "./services/admin-data-service.js?v=10.1.1";
@@ -9,7 +10,7 @@ const fields = [
   ["description","نبذة عن الخدمة",600], ["providedItems","المنتجات والخدمات، بند بكل سطر (حتى 10)",500],
   ["email","البريد الإلكتروني",150], ["websiteUrl","الموقع الإلكتروني",500],
   ["googleMapsUrl","رابط الخريطة",500], ["facebookUrl","فيسبوك",500],
-  ["instagramUrl","إنستغرام",500], ["youtubeUrl","يوتيوب",500], ["tiktokUrl","تيك توك",500]
+  ["instagramUrl","إنستغرام",500], ["videoUrl","رابط الفيديو التعريفي",500], ["youtubeUrl","يوتيوب",500], ["tiktokUrl","تيك توك",500]
 ];
 
 function resolveDiscount(item, accounts, input) {
@@ -57,6 +58,11 @@ function readChanges(form, item) {
     const input = form.elements.namedItem(key);
     let value = input.value.trim();
     if (value === input.defaultValue.trim()) continue;
+    if (key === "videoUrl" && value) {
+      const video = businessVideo(value);
+      if (!video) throw Error("ضع الرابط الكامل لفيديو عام أو اترك الحقل فارغاً.");
+      value = video.original;
+    }
     if (value && key.endsWith("Url")) {
       if (!/^[a-z][\w+.-]*:/i.test(value)) value = "https://" + value;
       if (!/^https?:\/\/[^\s]+$/i.test(value) || !URL.canParse(value)) throw Error("تحقّق من رابط " + label);

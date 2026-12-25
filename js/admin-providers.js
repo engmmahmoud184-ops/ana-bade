@@ -1,3 +1,4 @@
+import { businessVideo } from "./business-video.js?v=1";
 import { reviewCollection } from "./collection-preview.js?v=1";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
@@ -302,6 +303,10 @@ function editProvider(item) {
     googleMapsUrl:"رابط الخريطة", websiteUrl:"الموقع الإلكتروني", facebookUrl:"فيسبوك",
     instagramUrl:"إنستغرام", youtubeUrl:"يوتيوب", tiktokUrl:"تيك توك", imageUrl:"رابط اللوغو أو الصورة"
   })) field(key, label, "url");
+  const videoInput = field("videoUrl","رابط الفيديو التعريفي (اختياري)");
+  videoInput.maxLength = 500;
+  videoInput.dir = "ltr";
+  videoInput.placeholder = "YouTube · Instagram · Facebook · TikTok";
   fields.imageUrl.addEventListener("change", () => showLogo(fields.imageUrl.value.trim()));
   field("email", "البريد الإلكتروني", "email");
   field("referralCode", "رمز المندوب");
@@ -331,6 +336,15 @@ function editProvider(item) {
     if (save.disabled) return;
     const changes = Object.fromEntries(Object.entries(fields).map(([key, control]) =>
       [key, control.type === "checkbox" ? control.checked : control.value.trim()]));
+    if (changes.videoUrl) {
+      const video = businessVideo(changes.videoUrl);
+      if (!video) {
+        status.textContent = "ضع الرابط الكامل لفيديو عام أو اترك الحقل فارغاً.";
+        videoInput.focus();
+        return;
+      }
+      changes.videoUrl = video.original;
+    }
     changes.specialtyIds = [...specialty.selectedOptions].map(option => option.value);
     changes.providedItems = changes.providedItems.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
     changes.amountReceivedUsd = Number(amount.value);
