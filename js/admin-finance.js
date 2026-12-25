@@ -5,7 +5,7 @@ import { auth } from "./auth.js";
 import { app, db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
 import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.4";
-import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=10.1.9";
+import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=11.0";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -227,6 +227,61 @@ function referralPasswordEditor(account) {
   return panel;
 }
 
+const teamText = (ar, en) => document.documentElement.lang === "en" ? en : ar;
+const leaderTitle = () => teamText("قائد فريق", "Team leader");
+const memberTitle = () => teamText("مندوب تابع", "Sales representative");
+const teamSize = uid => referralAccounts.filter(item => item.leaderUid === uid).length;
+const accountLabel = item => item.name + " (" + item.referralCode + ")";
+function teamSummary(account) {
+  if (!account) return "—";
+  if (!account.leaderUid) return leaderTitle() + " · " + teamText("حجم الفريق", "Team size") + " " + teamSize(account.uid);
+  const leader = referralAccounts.find(item => item.uid === account.leaderUid);
+  return memberTitle() + " · " + (leader ? accountLabel(leader) : teamText("قائد غير متاح", "Unavailable leader"));
+}
+
+function teamControls(form, account = {}) {
+  const role = make("select"), leader = make("select");
+  role.name = "teamRole";
+  leader.name = "leaderUid";
+  role.add(new Option(leaderTitle(), "leader"));
+  role.add(new Option(memberTitle(), "member"));
+  role.value = account.leaderUid ? "member" : "leader";
+  const roleLabel = make("label"), leaderLabel = make("label");
+  roleLabel.append(make("span", null, teamText("نوع المندوب", "Role")), role);
+  leaderLabel.append(make("span", null, leaderTitle()), leader);
+  const note = make("small", "team-note");
+  roleLabel.append(note);
+  form.insertBefore(roleLabel, form.querySelector("button"));
+  roleLabel.after(leaderLabel);
+  function sync() {
+    const member = role.value === "member";
+    leaderLabel.hidden = !member;
+    leader.required = member;
+    leader.disabled = !member;
+    const blocked = account.uid && teamSize(account.uid) > 0;
+    role.options[1].disabled = Boolean(blocked);
+    note.textContent = blocked ? teamText("انقل أعضاء الفريق قبل تغيير النوع.", "Move team members before changing role.")
+      : member && leader.options.length < 2 ? teamText("أضف قائد فريق مفعّلاً أولاً.", "Add an active leader first.") : "";
+  }
+  role.addEventListener("change", sync);
+  function refresh() {
+    const current = leader.value || account.leaderUid || "";
+    leader.replaceChildren(new Option(teamText("اختر قائد الفريق", "Choose a team leader"), ""));
+    for (const item of referralAccounts) {
+      if (item.uid === account.uid || item.leaderUid || (!item.isActive && item.uid !== account.leaderUid)) continue;
+      leader.add(new Option(accountLabel(item) + (item.isActive ? "" : teamText(" · موقوف", " · inactive")), item.uid));
+    }
+    leader.value = current;
+    if (leader.selectedIndex < 0) leader.selectedIndex = 0;
+    sync();
+  }
+  refresh();
+  return {refresh, value:() => role.value === "member" ? leader.value : "", lock:locked => {
+    role.disabled = locked;
+    leader.disabled = locked || role.value !== "member";
+  }};
+}
+
 function referralProfileEditor(account) {
   const panel = make("details");
   panel.append(make("summary", null, "تعديل معلومات المندوب"));
@@ -243,6 +298,7 @@ function referralProfileEditor(account) {
     form.append(label);
     return field;
   });
+  const team = teamControls(form, account);
   fields[0].required = true;
   fields[1].placeholder = "مثال: بيروت، الحمرا";
   fields[2].rows = 3;
@@ -255,20 +311,24 @@ function referralProfileEditor(account) {
     event.preventDefault();
     if (save.disabled || !currentAdmin || auth.currentUser?.uid !== currentAdmin.uid) return;
     const changes = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]));
+    changes.leaderUid = team.value();
+    team.lock(true);
     for (const field of fields) field.disabled = true;
     save.disabled = true;
     feedback.textContent = "جارٍ الحفظ…";
     try {
-      await updateReferralAccountAdmin(account.uid, changes);
+      await updateReferralAccountAdmin(account.uid, {...changes, previousLeaderUid:account.leaderUid});
       Object.assign(account, changes, { updatedAt:new Date() });
+      creationTeam.refresh();
       if (panel.isConnected) {
         renderReferrals(undefined, true);
         $("#referral-details summary")?.focus();
       }
     } catch (error) {
       console.error(error);
-      feedback.textContent = "تعذّر حفظ التعديلات. حاول مجدداً.";
+      feedback.textContent = error.code ? "تعذّر حفظ التعديلات. حاول مجدداً." : error.message;
     } finally {
+      team.lock(false);
       for (const field of fields) field.disabled = false;
       save.disabled = false;
     }
@@ -291,10 +351,10 @@ function renderReferrals(savedRegistrationId, profileSaved = false) {
       renderReferrals();
       details.querySelector("h3").focus();
     });
-    return tableRow([group.account?.name, group.code, group.account?.email, group.account?.region, accountStatus(group.account),
+    return tableRow([group.account?.name, group.code, teamSummary(group.account), group.account?.email, group.account?.region, accountStatus(group.account),
       String(group.requests.length), money(paidTotal(group)) + " USD", button]);
   });
-  grid.replaceChildren(rows.length ? table(["اسم المندوب", "الرمز", "البريد", "المنطقة", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
+  grid.replaceChildren(rows.length ? table(["اسم المندوب", "الرمز", teamText("النوع والفريق", "Role and team"), "البريد", "المنطقة", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
     : make("p", "finance-empty", "لا يوجد مندوبون بعد."));
   const group = groups.find(item => item.code === selectedReferralCode);
   grid.hidden = Boolean(group);
@@ -312,7 +372,7 @@ function renderReferrals(savedRegistrationId, profileSaved = false) {
   title.tabIndex = -1;
   const card = make("article", "referral-ledger-card");
   const values = make("div", "ledger-values");
-  values.append(info("رمز المندوب", group.code), info("البريد الإلكتروني", group.account?.email),
+  values.append(info("رمز المندوب", group.code), info(teamText("النوع والفريق", "Role and team"), teamSummary(group.account)), info("البريد الإلكتروني", group.account?.email),
     info("المنطقة", group.account?.region), info("ملاحظات الإدارة", group.account?.notes, "referral-profile-notes"),
     info("حالة الدخول", accountStatus(group.account)), info("تاريخ إنشاء الحساب", dateLabel(group.account?.createdAt)),
     info("آخر تحديث للحساب", dateLabel(group.account?.updatedAt)),
@@ -402,6 +462,7 @@ async function loadFinance(savedRegistrationId) {
     } catch (error) {
       console.error("تعذر توحيد رموز المندوبين القديمة.", error);
     }
+    creationTeam.refresh();
     renderSummary();
     renderReferrals(savedRegistrationId);
     renderCollections();
@@ -413,21 +474,27 @@ async function loadFinance(savedRegistrationId) {
 }
 
 $("#finance-search").addEventListener("input", renderCollections);
+const creationTeam = teamControls($("#create-referral-form"));
 $("#new-referral-code").addEventListener("input", event => { event.target.value = event.target.value.toUpperCase(); });
 $("#create-referral-form").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = $("#create-referral-button"), status = $("#create-referral-status");
+  if (button.disabled || !currentAdmin || auth.currentUser?.uid !== currentAdmin.uid) return;
   button.disabled = true;
   status.textContent = "جارٍ إنشاء الحساب…";
   try {
+    const code = $("#new-referral-code").value.trim().toUpperCase();
+    if (referralAccounts.some(item => item.referralCode?.trim().toUpperCase() === code)) throw new Error("رمز المندوب مستخدم مسبقاً.");
     await createReferralAccountAdmin({
+      leaderUid:creationTeam.value(),
       name:$("#new-referral-name").value, referralCode:$("#new-referral-code").value,
       email:$("#new-referral-email").value, password:$("#new-referral-password").value,
       region:$("#new-referral-region").value, notes:$("#new-referral-notes").value
     });
     status.textContent = "تم إنشاء الحساب. أعطِ المندوب البريد وكلمة المرور ورابط بوابة المندوب.";
     form.reset();
+    creationTeam.refresh();
     await loadFinance();
   } catch (error) {
     console.error(error);
@@ -438,6 +505,7 @@ $("#refresh-finance").addEventListener("click", () => loadFinance());
 $("#logout").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async user => {
+  currentAdmin = null;
   const access = $("#access-card");
   const dashboard = $("#finance-dashboard");
   if (!user) {

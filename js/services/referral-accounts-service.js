@@ -1,6 +1,7 @@
-import { collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { collection, doc, getDocs, serverTimestamp, getDocFromServer, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
 import { createUserWithEmailAndPassword, deleteUser, getAuth } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
+import { auth } from "../auth.js";
 import { db } from "../firebase.js";
 import { firebaseConfig } from "../firebase-config.js";
 
@@ -11,7 +12,7 @@ export async function getReferralAccountsAdmin() {
   ]);
   const profileData = new Map(profiles.docs.map(item => [item.id, item.data()]));
   return accounts.docs.map(item => ({
-    ...item.data(), uid:item.id,
+    ...item.data(), uid:item.id, leaderUid:item.data().leaderUid || "",
     region:profileData.get(item.id)?.region ?? "",
     notes:profileData.get(item.id)?.notes ?? ""
   }));
@@ -27,38 +28,59 @@ function referralProfile({ name, region, notes }) {
   return { name:cleanName, region:cleanRegion, notes:cleanNotes };
 }
 
-export async function updateReferralAccountAdmin(uid, changes) {
-  const { name, region, notes } = referralProfile(changes);
-  const batch = writeBatch(db);
-  batch.update(doc(db, "referralAccounts", uid), { name, updatedAt:serverTimestamp() });
-  batch.set(doc(db, "referralAdminProfiles", uid), { region, notes });
-  await batch.commit();
+// An empty leaderUid (including legacy accounts) means team leader.
+// Keep the count on the leader so concurrent assignments and demotions conflict.
+async function saveProfile(uid, profile, assignment, newAccount = null) {
+  const ref = id => doc(db, "referralAccounts", id);
+  const leaderUid = assignment.leaderUid || "";
+  return runTransaction(db, async tx => {
+    const account = (await tx.get(ref(uid))).data();
+    if (newAccount ? account : !account) throw new Error("تغيّر الحساب. حدّث الصفحة.");
+    const previous = account?.leaderUid || "";
+    if (previous !== (assignment.previousLeaderUid || "")) throw new Error("تغيّر الفريق. حدّث الصفحة قبل الحفظ.");
+    if (leaderUid && (leaderUid === uid || account?.memberCount > 0)) {
+      throw new Error("انقل أعضاء الفريق أولاً، ولا يمكن ربط المندوب بنفسه.");
+    }
+    if (previous !== leaderUid) {
+      const next = leaderUid && (await tx.get(ref(leaderUid))).data();
+      const old = previous && (await tx.get(ref(previous))).data();
+      if (leaderUid && (next?.isActive !== true || next.leaderUid)) {
+        throw new Error("اختر قائد فريق مفعّلاً.");
+      }
+      if (previous && !(old?.memberCount > 0)) throw new Error("تعذّر التحقق من الفريق السابق.");
+      if (previous) tx.update(ref(previous), {memberCount:old.memberCount - 1});
+      if (leaderUid) tx.update(ref(leaderUid), {memberCount:(next.memberCount || 0) + 1});
+    }
+    const data = {name:profile.name, leaderUid, updatedAt:serverTimestamp()};
+    if (newAccount) tx.set(ref(uid), {...newAccount, ...data, createdAt:serverTimestamp()});
+    else tx.update(ref(uid), data);
+    tx.set(doc(db, "referralAdminProfiles", uid), {region:profile.region, notes:profile.notes});
+  });
 }
-export function saveReferralAccountAdmin({ uid, name, referralCode }) {
-  const cleanUid = String(uid || "").trim();
-  const cleanCode = String(referralCode || "").trim().toUpperCase();
-  if (!cleanUid || !cleanCode) throw new Error("UID ورمز المندوب مطلوبان.");
-  return setDoc(doc(db, "referralAccounts", cleanUid), { name:String(name || "").trim(), referralCode:cleanCode, isActive:true, updatedAt:serverTimestamp() }, { merge:true });
+
+export async function updateReferralAccountAdmin(uid, changes) {
+  return saveProfile(uid, referralProfile(changes), changes);
 }
 
 export function setReferralAccountActiveAdmin(uid, isActive) {
   return updateDoc(doc(db, "referralAccounts", uid), { isActive, updatedAt:serverTimestamp() });
 }
 
-export async function createReferralAccountAdmin({ name, referralCode, email, password, region, notes }) {
+export async function createReferralAccountAdmin({ name, referralCode, email, password, region, notes, leaderUid = "" }) {
   const profile = referralProfile({ name, region, notes });
   const cleanCode = String(referralCode || "").trim().toUpperCase();
   const cleanEmail = String(email || "").trim().toLowerCase();
   if (!cleanCode || !cleanEmail || String(password || "").length < 6) throw new Error("أكمل الاسم والرمز والبريد وكلمة مرور من 6 أحرف على الأقل.");
+  const adminUid = auth.currentUser?.uid;
+  if (!adminUid || (await getDocFromServer(doc(db, "admins", adminUid))).data()?.isActive !== true) {
+    throw new Error("إنشاء المندوبين متاح للإدارة فقط.");
+  }
   const secondaryApp = initializeApp(firebaseConfig, `referral-creator-${Date.now()}`);
   let credential = null;
   try {
     credential = await createUserWithEmailAndPassword(getAuth(secondaryApp), cleanEmail, password);
     const uid = credential.user.uid;
-    const batch = writeBatch(db);
-    batch.set(doc(db, "referralAccounts", uid), { name:profile.name, referralCode:cleanCode, email:cleanEmail, isActive:true, createdAt:serverTimestamp(), updatedAt:serverTimestamp() });
-    batch.set(doc(db, "referralAdminProfiles", uid), { region:profile.region, notes:profile.notes });
-    await batch.commit();
+    await saveProfile(uid, profile, {leaderUid}, {referralCode:cleanCode, email:cleanEmail, isActive:true});
     return credential.user.uid;
   } catch (error) {
     if (credential?.user) try { await deleteUser(credential.user); } catch (cleanupError) { console.error("Referral user cleanup failed", cleanupError); }
