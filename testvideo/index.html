@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a4735">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>تجربة الفيديو | ANA BADDE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.65 system-ui,Tahoma,sans-serif;color:#123e32;background:#f2f7f3}
+main{width:min(720px,94%);margin:auto;padding:16px 0 44px}
+header,nav,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:0 5px 14px;font-weight:800}
+header img{width:68px;height:60px;object-fit:contain;vertical-align:middle}
+section{background:white;border:1px solid #d6e4dc;border-radius:22px;overflow:hidden;box-shadow:0 14px 45px #1145310b}
+.hero{background:linear-gradient(125deg,#07372b,#096342);color:white;padding:22px clamp(16px,4vw,32px)}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,5vw,32px)}h2{font-size:20px}
+.hero p{color:#e1f5e8}
+nav{justify-content:flex-start;margin-top:15px;gap:7px}
+nav span{border:1px solid #ffffff42;border-radius:20px;font-size:12px;padding:3px 9px;font-weight:650}
+form,#preview{padding:clamp(14px,4vw,28px)}
+label{display:block;font-weight:750;margin-bottom:6px}
+input,button,a,select{font:inherit;border:1px solid #bbd2c5;border-radius:12px;color:inherit;background:white;min-height:46px;padding:8px 14px}
+button,a,select{font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
+input{width:100%;min-width:0;background:#f8fbf9;padding:12px}
+:focus-visible{outline:3px solid #d6a139;outline-offset:2px}
+.row{margin-top:12px}
+.primary{background:#08623f;color:white;flex:1;border-color:#08623f}
+small,#help{color:#49645b;font-size:14px;display:block;margin-top:12px}
+#msg{color:#a42f19;font-weight:600}
+#msg:not(:empty){margin-top:12px}
+#preview{border-top:1px solid #dce8df}
+#screen{margin:14px auto;background:#101a17;border-radius:14px;overflow:hidden;max-width:100%;width:100%;aspect-ratio:16/9;min-height:205px}
+#screen.tall{width:min(100%,43vh,410px);aspect-ratio:9/16}
+#screen.instagram{width:min(100%,450px);height:min(75vh,750px)}
+iframe{width:100%;height:100%;border:0;display:block}
+[hidden]{display:none!important}
+@media(max-width:480px){nav span{font-size:11px;padding:3px 6px}.row>*{font-size:14px}select{font-size:14px}.hero{padding-block:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><img src="/assets/ana-badde-logo.webp" alt=""> ANA BADDE</div><button id="lang" type="button">English</button></header>
+<section>
+<div class="hero"><h1 data-ar="جرّب فيديو البزنس" data-en="Test a business video"></h1>
+<p data-ar="الصق رابط فيديو عام وشوف كيف بيظهر داخل الصفحة." data-en="Paste a public video link to see how it looks on this page."></p>
+<nav dir="ltr"><span>YouTube</span><span>Instagram</span><span>Facebook</span><span>TikTok</span></nav></div>
+<form>
+<label for="url" data-ar="رابط الفيديو أو الريل" data-en="Video or Reel link"></label>
+<input id="url" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" placeholder="https://…" required>
+<div class="row"><button class="primary" data-ar="▶ عرض الفيديو" data-en="▶ Load video"></button><button type="reset" data-ar="مسح" data-en="Clear"></button></div>
+<p id="msg" role="alert"></p>
+<small data-ar="للتجربة فقط. ما منحفظ الرابط ولا منعدّل أي بروفايل. عند العرض، بيتصل متصفّحك بالمنصّة المختارة." data-en="Test only. We do not save links or change profiles. Loading a video connects your browser to the selected platform."></small>
+</form>
+<div id="preview" hidden>
+<div class="bar"><h2 id="name"></h2><select id="shape" aria-label="Video format"><option value="wide" data-ar="أفقي" data-en="Landscape"></option><option value="tall" data-ar="عمودي" data-en="Portrait"></option></select></div>
+<div id="screen"></div>
+<p id="help" role="status"></p>
+<div class="row"><a id="original" class="primary" target="_blank" rel="noopener noreferrer"></a><button id="retry" data-ar="إعادة تحميل" data-en="Reload"></button></div>
+</div>
+</section>
+</main>
+<script src="./video.js"></script>
+</body></html>
