@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "الخدمات":"Services",
     "راسلنا عبر البريد الإلكتروني":"Email us", ...{"عند إرسال بلاغ، قد نجمع اسمك ووسيلة التواصل معك وتفاصيل البلاغ ورابط الصفحة المعنيّة.":"When you send a report, we may collect your name, contact details, the report and the relevant page URL.","نحفظ البيانات لدى مزوّدي خدمات سحابية ولا نبيع بياناتك الشخصية. يعرض الدليل معلومات التواصل العامة لمقدّمي الخدمات.":"We store data with cloud providers and do not sell your personal data. The directory displays public contact information for providers."},
     "رمز الخصم":"Discount code",
     "أدخل رمزًا صالحًا لتحصل على خصم 5 دولارات على رسوم التسجيل.":"Enter a valid code for USD 5 off your registration fee.",
@@ -187,8 +188,26 @@
     if (header) {
       let button = header.querySelector(".language-toggle");
       if (!button) { button = document.createElement("button"); button.type = "button"; button.className = "language-toggle"; const actions = header.querySelector(".header-actions"); (actions || header).append(button); }
-      button.textContent = lang === "en" ? "العربية" : "English"; button.setAttribute("aria-label", lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية");
-      button.addEventListener("click", () => { localStorage.setItem("anaBadeLanguage", lang === "en" ? "ar" : "en"); location.reload(); });
+      const switcher = document.createElement("div");
+      switcher.className = "language-switch";
+      switcher.dir = "ltr";
+      switcher.setAttribute("role", "group");
+      switcher.setAttribute("aria-label", lang === "en" ? "Language" : "اللغة");
+      for (const [code, title] of [["en", "English"], ["ar", "العربية"]]) {
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.lang = code;
+        choice.dir = code === "ar" ? "rtl" : "ltr";
+        choice.textContent = title;
+        choice.setAttribute("aria-pressed", String(code === lang));
+        choice.addEventListener("click", () => {
+          if (code === lang) return;
+          localStorage.setItem("anaBadeLanguage", code);
+          location.reload();
+        });
+        switcher.append(choice);
+      }
+      button.replaceWith(switcher);
     }
     new MutationObserver(records => records.forEach(record => {
       if (record.type === "characterData") { const fixed = translateText(record.target.nodeValue); if (fixed !== record.target.nodeValue) record.target.nodeValue = fixed; return; }

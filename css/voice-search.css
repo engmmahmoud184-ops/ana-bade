@@ -13,7 +13,7 @@
   min-height: 48px;
   background: #fff;
   color: #064c34;
-  border: 1px solid #b4dac6;
+  border: 1px solid #dbc38a;
   border-radius: 2rem;
   box-shadow: 0 3px 9px #08382712;
   font: inherit;
@@ -21,6 +21,7 @@
   cursor: pointer;
 }
 .voice-mic {
+  color: #94600c;
   position: relative;
   width: 24px;
   height: 32px;
@@ -34,8 +35,8 @@
 .voice-mic::before {
   inset: 1px 5px 11px;
   border-radius: 9px;
-  background: linear-gradient(110deg,#066846,#46d697 38%,#078858 67%,#05462e);
-  box-shadow: inset 0 -2px 3px #00362450;
+  background: linear-gradient(110deg,#a56608,#ffe79b 32%,#e5ac33 58%,#93600a);
+  box-shadow: inset 0 -2px 3px #80530055;
 }
 .voice-mic::after {
   inset: 13px 0 5px;
@@ -102,13 +103,11 @@
   .home-page .voice-heading { flex-wrap: nowrap; width: 100%; gap: .4rem; }
   .home-page #smart-search-title { font-size: clamp(1.15rem, 5.4vw, 1.55rem); line-height: 1.35; }
   .home-page #voice-toggle:not([hidden]) {
-    width: 2.875rem; min-height: 2.875rem; flex: none;
-    justify-content: center; padding: 0; border-radius: 50%;
+    min-height: 44px; flex: none; gap: .28rem; padding: .25rem .55rem;
+    font-size: clamp(.8rem, 3.6vw, .95rem); white-space: nowrap;
   }
-  .home-page #voice-label {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap;
-  }
+  .home-page #voice-toggle .voice-mic { transform: scale(.85); }
+  .home-page #smart-search-title { text-wrap: balance; }
   .home-page #search-examples:not(:empty) {
     display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8rem),1fr));
     margin: .7rem 0 0; align-items: stretch; gap: .45rem;
