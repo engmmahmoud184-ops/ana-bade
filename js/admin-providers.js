@@ -1,3 +1,4 @@
+import { reviewCollection } from "./collection-preview.js?v=1";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { auth } from "./auth.js";
@@ -152,7 +153,7 @@ function renderProviders() {
 
 async function renewProvider(item, button) {
   const expiry = renewedListingExpiry(item);
-  if (!confirm(`هل أكّدت الدفع وتريد تجديد اشتراك «${item.name}» حتى ${formatDate(expiry)}؟`)) return;
+  if (await reviewCollection(item, "renewal", formatDate(expiry)) === null) return;
   button.disabled = true;
   try {
     item.listingExpiresAt = await renewProviderListingAdmin(item.id, listingExpiryMs(item));
