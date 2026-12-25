@@ -1,8 +1,9 @@
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { phoneHref, whatsappHref } from "./contact-links.js";
 import { auth } from "./auth.js";
-import { db } from "./firebase.js";
+import { db, app } from "./firebase.js";
 import { isProviderVisible } from "./listing-term.js";
 import { statusTools } from "./status-tools.js";
 import { isReferralPayoutPaid } from "./services/referral-payouts-service.js?v=10.1.3";
@@ -85,6 +86,7 @@ function renderPayouts() {
 }
 
 async function loadReferralData() {
+  loadTeam();
   published.clear();
   activeDetails?.close();
   const owner = account;
@@ -117,6 +119,7 @@ $("#referral-logout").addEventListener("click", () => signOut(auth));
 
 onAuthStateChanged(auth, async user => {
   activeDetails?.close();
+  resetTeam();
   registrations = [];
   payouts = [];
   account = null;
@@ -151,7 +154,7 @@ function requestUrl(value) {
   } catch { return null; }
 }
 
-function openPendingDetails(id) {
+function openPendingDetails(id, memberId = "") {
   const owner = account;
   if (!owner?.referralCode || owner.isActive !== true) return;
   activeDetails?.close();
@@ -173,6 +176,16 @@ function openPendingDetails(id) {
   const unavailable = () => {
     body.textContent = "لم يعد الطلب متاحاً للمراجعة أو تعذّر التحقق من الصلاحية. حدّث القائمة.";
   };
+  if (memberId) {
+    dialog.onclose = () => {
+      dialog.remove();
+      if (activeDetails === dialog) activeDetails = null;
+    };
+    teamQuery({memberId, requestId:id}).then(({data}) => {
+      if (dialog.open && account === owner && activeDetails === dialog) renderPendingDetails(body, data, true);
+    }).catch(unavailable);
+    return;
+  }
   const unsubscribe = onSnapshot(doc(db, "providerRequests", id), {includeMetadataChanges:true}, snapshot => {
     if (!dialog.open || account !== owner) return;
     if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
@@ -190,7 +203,7 @@ function openPendingDetails(id) {
   };
 }
 
-function renderPendingDetails(body, item) {
+function renderPendingDetails(body, item, team = false) {
   const title = make("div", "referral-person");
   const photo = requestUrl(item.imageUrl);
   if (photo?.hostname === "firebasestorage.googleapis.com" && photo.protocol === "https:") {
@@ -253,7 +266,72 @@ function renderPendingDetails(body, item) {
   }
   field("تاريخ التسجيل", dateLabel(item.createdAt));
   field("كود الخصم", item.referralCode);
+  if (team) return;
   field("رسم الاشتراك", money(item.feeUsd ?? 15) + " USD");
   if (item.listingYears) field("مدة الاشتراك بالسنوات", String(item.listingYears));
   field("وصف التحويل", item.paymentDescription);
 }
+
+const teamQuery = httpsCallable(getFunctions(app), "teamCustomers");
+let teamVersion = 0;
+let customers = [];
+function resetTeam() {
+  teamVersion++;
+  customers = [];
+  $("#team-customers").hidden = true;
+  $("#team-member").replaceChildren();
+  $("#team-list").replaceChildren();
+  $("#team-filter").value = "";
+  $("#team-summary").textContent = "";
+}
+function renderTeam() {
+  const term = $("#team-filter").value.trim().toLowerCase();
+  const memberId = $("#team-member").value;
+  const items = customers.filter(c => c.name.toLowerCase().includes(term));
+  $("#team-summary").textContent = "التسجيلات: " + items.length + " · مقبولة: " + items.filter(c => c.status === "approved").length;
+  const list = $("#team-list");
+  list.replaceChildren();
+  for (const item of items) {
+    const row = make("article","finance-row");
+    const button = make("button","plain-button","عرض تفاصيل الطلب");
+    button.type = "button";
+    button.onclick = () => openPendingDetails(item.id, memberId);
+    row.append(info("الاسم أو البزنس",item.name),info("الحالة",statusLabel(item.status)),info("تاريخ التسجيل",dateLabel(item.createdAt)),button);
+    list.append(row);
+  }
+}
+async function loadCustomers() {
+  const version = ++teamVersion;
+  activeDetails?.close();
+  customers = [];
+  $("#team-filter").value = "";
+  $("#team-list").replaceChildren();
+  $("#team-summary").textContent = "جارٍ تحميل زبائن المندوب…";
+  try {
+    const {data} = await teamQuery({memberId:$("#team-member").value});
+    if (version !== teamVersion) return;
+    customers = data;
+    renderTeam();
+  } catch {
+    if (version === teamVersion) $("#team-summary").textContent = "تعذّر التحقق من صلاحية الوصول. حدّث القائمة.";
+  }
+}
+async function loadTeam() {
+  resetTeam();
+  if (!account || account.leaderUid) return;
+  const version = teamVersion;
+  try {
+    const {data} = await teamQuery({});
+    if (version !== teamVersion || !data.length) return;
+    for (const m of data) $("#team-member").add(new Option(m.name + " (" + m.code + ")",m.id));
+    $("#team-customers").hidden = false;
+    await loadCustomers();
+  } catch (error) {
+    if (version === teamVersion && account?.memberCount && error.code !== "functions/permission-denied") {
+      $("#team-customers").hidden = false;
+      $("#team-summary").textContent = "تعذّر تحميل الفريق. حاول التحديث.";
+    }
+  }
+}
+$("#team-member").addEventListener("change",loadCustomers);
+$("#team-filter").addEventListener("input",renderTeam);

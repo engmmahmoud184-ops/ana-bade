@@ -13,6 +13,7 @@ export async function getReferralAccountsAdmin() {
   const profileData = new Map(profiles.docs.map(item => [item.id, item.data()]));
   return accounts.docs.map(item => ({
     ...item.data(), uid:item.id, leaderUid:item.data().leaderUid || "",
+    commissions:profileData.get(item.id)?.commissions ?? null,
     region:profileData.get(item.id)?.region ?? "",
     notes:profileData.get(item.id)?.notes ?? ""
   }));
@@ -54,7 +55,9 @@ async function saveProfile(uid, profile, assignment, newAccount = null) {
     const data = {name:profile.name, leaderUid, updatedAt:serverTimestamp()};
     if (newAccount) tx.set(ref(uid), {...newAccount, ...data, createdAt:serverTimestamp()});
     else tx.update(ref(uid), data);
-    tx.set(doc(db, "referralAdminProfiles", uid), {region:profile.region, notes:profile.notes});
+    const privateData = {region:profile.region, notes:profile.notes};
+    if (assignment.commissions) privateData.commissions = assignment.commissions;
+    tx.set(doc(db, "referralAdminProfiles", uid), privateData, {merge:true});
   });
 }
 
@@ -66,7 +69,7 @@ export function setReferralAccountActiveAdmin(uid, isActive) {
   return updateDoc(doc(db, "referralAccounts", uid), { isActive, updatedAt:serverTimestamp() });
 }
 
-export async function createReferralAccountAdmin({ name, referralCode, email, password, region, notes, leaderUid = "" }) {
+export async function createReferralAccountAdmin({ name, referralCode, email, password, region, notes, commissions, leaderUid = "" }) {
   const profile = referralProfile({ name, region, notes });
   const cleanCode = String(referralCode || "").trim().toUpperCase();
   const cleanEmail = String(email || "").trim().toLowerCase();
@@ -80,7 +83,7 @@ export async function createReferralAccountAdmin({ name, referralCode, email, pa
   try {
     credential = await createUserWithEmailAndPassword(getAuth(secondaryApp), cleanEmail, password);
     const uid = credential.user.uid;
-    await saveProfile(uid, profile, {leaderUid}, {referralCode:cleanCode, email:cleanEmail, isActive:true});
+    await saveProfile(uid, profile, {leaderUid, commissions}, {referralCode:cleanCode, email:cleanEmail, isActive:true});
     return credential.user.uid;
   } catch (error) {
     if (credential?.user) try { await deleteUser(credential.user); } catch (cleanupError) { console.error("Referral user cleanup failed", cleanupError); }

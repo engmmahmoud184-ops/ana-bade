@@ -1,3 +1,4 @@
+import { commissionEditor } from "./commission-editor.js?v=2";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
 import { doc, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-functions.js";
@@ -5,7 +6,7 @@ import { auth } from "./auth.js";
 import { app, db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
 import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.4";
-import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=11.0";
+import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=11.2";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -299,6 +300,7 @@ function referralProfileEditor(account) {
     return field;
   });
   const team = teamControls(form, account);
+  const rates = commissionEditor(form, account);
   fields[0].required = true;
   fields[1].placeholder = "مثال: بيروت، الحمرا";
   fields[2].rows = 3;
@@ -312,6 +314,9 @@ function referralProfileEditor(account) {
     if (save.disabled || !currentAdmin || auth.currentUser?.uid !== currentAdmin.uid) return;
     const changes = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]));
     changes.leaderUid = team.value();
+    changes.commissions = rates.read();
+    if (!form.reportValidity()) return;
+    rates.lock(true);
     team.lock(true);
     for (const field of fields) field.disabled = true;
     save.disabled = true;
@@ -328,6 +333,7 @@ function referralProfileEditor(account) {
       console.error(error);
       feedback.textContent = error.code ? "تعذّر حفظ التعديلات. حاول مجدداً." : error.message;
     } finally {
+      rates.lock(false);
       team.lock(false);
       for (const field of fields) field.disabled = false;
       save.disabled = false;
@@ -475,6 +481,7 @@ async function loadFinance(savedRegistrationId) {
 
 $("#finance-search").addEventListener("input", renderCollections);
 const creationTeam = teamControls($("#create-referral-form"));
+const creationRates = commissionEditor($("#create-referral-form"));
 $("#new-referral-code").addEventListener("input", event => { event.target.value = event.target.value.toUpperCase(); });
 $("#create-referral-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -487,7 +494,7 @@ $("#create-referral-form").addEventListener("submit", async event => {
     const code = $("#new-referral-code").value.trim().toUpperCase();
     if (referralAccounts.some(item => item.referralCode?.trim().toUpperCase() === code)) throw new Error("رمز المندوب مستخدم مسبقاً.");
     await createReferralAccountAdmin({
-      leaderUid:creationTeam.value(),
+      leaderUid:creationTeam.value(), commissions:creationRates.read(),
       name:$("#new-referral-name").value, referralCode:$("#new-referral-code").value,
       email:$("#new-referral-email").value, password:$("#new-referral-password").value,
       region:$("#new-referral-region").value, notes:$("#new-referral-notes").value

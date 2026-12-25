@@ -29,6 +29,14 @@
     .referral-account-form label[hidden], .team-note:empty { display:none; }
     .referral-account-form select { width:100%; min-width:0; min-height:44px; border:1px solid var(--line); border-radius:.7rem; background:white; color:var(--ink); padding:.45rem; font:inherit; }
     .team-note { display:block; color:var(--muted); }
+    .commission-editor { grid-column:1/-1; min-width:0; border:1px solid var(--line); border-radius:1rem; padding:1rem; }
+    .commission-editor legend { color:var(--brand); font-weight:800; }
+    .commission-editor p { color:var(--muted); font-size:.88rem; margin:0 0 .5rem; }
+    .commission-editor .sample { max-width:9rem; }
+    .commission-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.6rem; align-items:center; margin-top:.8rem; border-top:1px solid var(--line); padding-top:.7rem; }
+    .commission-editor .rate { display:grid; grid-template-columns:minmax(0,1fr) 5rem; gap:.4rem; }
+    .commission-row output { grid-column:1/-1; color:var(--brand); font-weight:700; }
+    .commission-row output[data-error] { color:var(--danger); }
   </style></head>
 <body>
   <main class="site-shell">
@@ -46,7 +54,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="js/admin-finance.js?v=11.0"></script>
+  <script type="module" src="js/admin-finance.js?v=11.3"></script>
   <script src="js/i18n.js?v=10.1.10"></script>
 </body>
 </html>

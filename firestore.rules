@@ -105,10 +105,27 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow create, update, delete: if isAdmin();
     }
+    function validRate(rate) {
+      return rate == null || (rate is map && rate.keys().hasOnly(['unit','value'])
+        && rate.value is int && rate.value >= 0
+        && ((rate.unit == 'usd' && rate.value <= 99999900) || (rate.unit == 'percent' && rate.value <= 10000)));
+    }
+    function validSale(sale) {
+      return sale is map && sale.keys().hasOnly(['seller','leader'])
+        && validRate(sale.seller) && validRate(sale.leader)
+        && (sale.seller == null || sale.leader == null ||
+          sale.seller.unit != 'percent' || sale.leader.unit != 'percent' ||
+          sale.seller.value + sale.leader.value <= 10000);
+    }
+    function validPlan(plan) {
+      return plan is map && plan.keys().hasOnly(['registration','renewal'])
+        && validSale(plan.registration) && validSale(plan.renewal);
+    }
     match /referralAdminProfiles/{uid} {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['region', 'notes'])
+        && request.resource.data.keys().hasOnly(['region', 'notes', 'commissions'])
+        && (!('commissions' in request.resource.data) || validPlan(request.resource.data.commissions))
         && request.resource.data.region is string && request.resource.data.region.size() <= 100
         && request.resource.data.notes is string && request.resource.data.notes.size() <= 500;
     }
