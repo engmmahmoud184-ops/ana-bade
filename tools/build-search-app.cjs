@@ -6,7 +6,7 @@ const source = path => execFileSync("git", ["show","HEAD:"+path], {encoding:"utf
 const write = (path,data) => fs.writeFileSync("app/"+path,data.trimEnd().replace(/[ \t]+$/gm,"")+"\n");
 fs.mkdirSync("app",{recursive:true});
 const pages = ["index","towns","categories","specialties","providers","provider","privacy","terms","disclaimer","contact"];
-const removeActions = html => html.replace(/<a\b[^>]*href="(?:add-service|referral)\.html"[^>]*>[\s\S]*?<\/a>/g,"");
+const removeActions = html => html.replace(/<a\b[^>]*href="(?:(?:add-service|referral)\.html|\/jobs\/)"[^>]*>[\s\S]*?<\/a>/g,"");
 const report = "عند إرسال بلاغ، قد نجمع اسمك ووسيلة التواصل معك وتفاصيل البلاغ ورابط الصفحة المعنيّة.";
 const storage = "نحفظ البيانات لدى مزوّدي خدمات سحابية ولا نبيع بياناتك الشخصية. يعرض الدليل معلومات التواصل العامة لمقدّمي الخدمات.";
 const translations = {

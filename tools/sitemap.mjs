@@ -41,7 +41,7 @@ export function build(rows, labels, now=Date.now()) {
   return pages;
 }
 export function save(pages, folder=root) {
-  const paths = ["/","/contact.html","/add-service.html","/privacy.html","/terms.html","/disclaimer.html",...Array.from(pages.keys()).sort()];
+  const paths = ["/","/jobs/","/contact.html","/add-service.html","/privacy.html","/terms.html","/disclaimer.html",...Array.from(pages.keys()).sort()];
   const xml = ['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map(path => "  <url><loc>https://anabadde.com"+path+"</loc></url>"),"</urlset>",""].join("\n");
   if (paths.length > 50000 || Buffer.byteLength(xml)>52428800) throw Error("Split sitemap first");

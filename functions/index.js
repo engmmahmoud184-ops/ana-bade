@@ -55,3 +55,6 @@ exports.recordBusinessActivity = activity.recordBusinessActivity;
 exports.businessReport = activity.businessReport;
 exports.recordVisit = require("./traffic").recordVisit;
 exports.trafficReport = require("./traffic").trafficReport;
+const jobs = require("./jobs");
+exports.applyForJob = jobs.applyForJob;
+exports.manageJobs = jobs.manageJobs;

@@ -1,5 +1,6 @@
 (() => {
   const translations = {
+    "انضمّ إلى فريقنا":"Join our team",
     "الخدمات":"Services",
     "راسلنا عبر البريد الإلكتروني":"Email us",
     "رمز الخصم":"Discount code",
@@ -138,6 +139,7 @@
         </section>
         <section>
           <h2>لأصحاب الخدمات</h2>
+          <a href="/jobs/">انضمّ إلى فريقنا</a>
           <a href="referral.html">دخول المندوب</a>
           <a href="contact.html">تواصل معنا</a>
           <a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a>
