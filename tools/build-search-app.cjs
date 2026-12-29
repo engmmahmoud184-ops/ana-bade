@@ -26,7 +26,7 @@ for (const page of pages) {
   write(page+".html",html);
 }
 const ui = removeActions(source("js/i18n.js"))
-  .replace(/<a class="footer-facebook"[\s\S]*?<\/a>/,"")
+  .replace(/<div class="footer-social"[\s\S]*?<\/div>/,"")
   .replace("<h2>لأصحاب الخدمات</h2>","")
   .replace("const translations = {","const translations = { ..."+JSON.stringify(translations)+",");
 if(/add-service\.html|referral\.html/.test(ui)) throw Error("App navigation");

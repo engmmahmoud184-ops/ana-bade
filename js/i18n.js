@@ -1,6 +1,6 @@
 (() => {
   const translations = {
-    "انضمّ إلى فريقنا":"Join our team",
+    "فرص عمل":"Jobs",
     "الخدمات":"Services",
     "راسلنا عبر البريد الإلكتروني":"Email us",
     "رمز الخصم":"Discount code",
@@ -9,6 +9,7 @@
     "(أنا بدي)":"(ANABADDE)",
     "(بـ)":"(IN)",
     "أنا بدي على فيسبوك":"ANA BADDE on Facebook",
+    "أنا بدي على إنستغرام":"ANA BADDE on Instagram",
     "رسوم نشر مقدم الخدمة هي 15 دولاراً أميركياً لمدة سنتين تبدأ من تاريخ النشر بعد الموافقة والتحقق من الدفع. يتم التحويل عبر Whish Money إلى حساب «أنا بدي» على الرقم 70530939. لا يتم التجديد تلقائياً، وقد يُعطّل السجل عند انتهاء المدة ما لم يتم التجديد.":"The listing fee is USD 15 for two years from publication, following approval and payment verification. Pay via Whish Money to the ANA BADDE account at 70530939. Listings do not renew automatically and may be deactivated at the end of the term unless renewed.",
     "أنا بدي":"ANA BADDE",
     "أنا بدي - الصفحة الرئيسية":"ANA BADDE home page",
@@ -126,20 +127,27 @@
           <span class="footer-logo-mark" aria-hidden="true"></span><strong>أنا بدي</strong>
         </a>
         <p>دليلك للوصول إلى الخدمات والأعمال المحلية في لبنان بسهولة.</p>
+        <div class="footer-social">
         <a class="footer-facebook" href="https://www.facebook.com/profile.php?id=61596972445436" aria-label="أنا بدي على فيسبوك">
           <span aria-hidden="true">f</span>
         </a>
+          <a class="footer-instagram" href="https://www.instagram.com/anabadde/" target="_blank" rel="noopener noreferrer" aria-label="أنا بدي على إنستغرام">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.5"/><circle cx="18" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+            </svg>
+          </a>
+        </div>
       </div>
       <div class="footer-links">
         <section>
           <h2>استكشف</h2>
+          <a href="/jobs/"><strong>فرص عمل</strong></a>
           <a href="index.html#smart-search-title">ابحث عن خدمة</a>
           <a href="index.html#popular-title">فئات الخدمات</a>
           <a href="index.html#regions-title">المناطق</a>
         </section>
         <section>
           <h2>لأصحاب الخدمات</h2>
-          <a href="/jobs/">انضمّ إلى فريقنا</a>
           <a href="referral.html">دخول المندوب</a>
           <a href="contact.html">تواصل معنا</a>
           <a dir="ltr" href="mailto:info@anabadde.com">info@anabadde.com</a>
