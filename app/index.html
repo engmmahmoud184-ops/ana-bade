@@ -60,6 +60,10 @@
     @media(max-width:48rem){.live-stats{grid-template-columns:1fr 1fr!important}.live-stats article:last-child{grid-column:1/-1}.popular-services .section-intro{align-items:start!important;flex-direction:column!important;gap:.45rem!important}.how-it-works{grid-template-columns:1fr!important}.trust-strip{grid-template-columns:1fr!important}}
     @media(max-width:34rem){.popular-services{padding:1.1rem!important;border-radius:1rem!important}.service-shortcuts{grid-template-columns:1fr!important;gap:.8rem!important}.provider-invite{grid-template-columns:3.2rem 1fr!important}.provider-invite>a{grid-column:1/-1!important}}
     .language-en .steps-list{gap:1rem!important}.language-en .steps-list li{display:grid!important;grid-template-columns:3rem minmax(0,1fr)!important;gap:1rem!important;align-items:center!important;padding:1rem!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:1rem!important}.language-en .steps-list li>div,.language-en .trust-strip article>div{display:flex!important;min-width:0!important;flex-direction:column!important;gap:.25rem!important}.language-en .steps-list strong,.language-en .steps-list small,.language-en .trust-strip strong,.language-en .trust-strip small{display:block!important;line-height:1.45!important}.language-en .trust-strip article{display:grid!important;grid-template-columns:2.8rem minmax(0,1fr)!important;gap:.9rem!important;align-items:center!important;padding:1.1rem!important}.language-en .how-copy,.language-en .trust-strip{text-align:left!important}
+
+    .home-page .campaign-hero{margin:clamp(6px,1.4svh,16px) auto 0;width:fit-content;max-width:100%}
+    .home-page .campaign-hero>img{display:block;width:auto;max-width:100%;height:auto;max-height:min(27svh,240px);object-fit:contain}
+    .home-page .campaign-hero + .smart-search{margin-top:clamp(8px,1.6svh,18px)}
   </style>
 </head>
 <body class="home-page">
@@ -72,6 +76,11 @@
       <nav class="main-nav" aria-label="التنقل الرئيسي"><a href="#smart-search-title"><span class="nav-icon" aria-hidden="true">⌕</span>ابحث</a><a href="#popular-title"><span class="nav-icon" aria-hidden="true">▦</span>الخدمات</a><a href="#regions-title"><span class="nav-icon" aria-hidden="true">⌖</span>المناطق</a></nav>
       <div class="header-actions"><button class="language-toggle" type="button" aria-label="التبديل إلى الإنجليزية">English</button></div>
     </header>
+
+    <section class="campaign-hero" aria-labelledby="page-title">
+      <img src="/assets/ana-badde-hero.webp" alt="أنا بدي، كل شي بدك ياه قريب منك في كل مناطق لبنان" width="1944" height="809" fetchpriority="high">
+      <h1 id="page-title" class="visually-hidden">كل شي بدّك ياه… <em>قريب منك</em></h1>
+    </section>
 
     <section class="smart-search" aria-labelledby="smart-search-title">
       <div class="smart-search-copy">
@@ -106,19 +115,11 @@
             <input id="location-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-suggestions" autocomplete="off" placeholder="المرج، زحلة أو بيروت">
             <ul id="location-suggestions" class="smart-suggestions" role="listbox" hidden></ul>
           </div>
-          <button id="smart-search-submit" class="smart-search-submit" type="submit" disabled>دَوّر الآن <span aria-hidden="true">←</span></button>
+          <button id="smart-search-submit" class="smart-search-submit" type="submit" disabled>بحث <span aria-hidden="true">←</span></button>
         </div>
         <p id="smart-search-status" class="smart-search-status" role="status">عم نجهّز دليل البحث…</p>
         <div id="search-examples" class="search-examples" aria-label="أمثلة بحث سريعة" aria-live="polite"></div>
       </form>
-    </section>
-
-    <section class="campaign-hero" aria-labelledby="page-title">
-      <img src="/assets/ana-badde-hero.webp" alt="أنا بدي، كل شي بدك ياه قريب منك في كل مناطق لبنان" style="display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center!important;">
-      <div class="campaign-copy">
-        <div><p class="eyebrow">دليلك للخدمات المحلية في لبنان</p><h1 id="page-title">كل شي بدّك ياه… <em>قريب منك</em></h1><p>اختار منطقتك، لاقي الخدمة المناسبة، وتواصل مباشرة بسهولة.</p></div>
-        <div class="campaign-actions"><a class="hero-primary" href="#smart-search-title">ابدأ البحث</a></div>
-      </div>
     </section>
 
     <section class="live-stats" aria-label="أنا بدي بالأرقام">
