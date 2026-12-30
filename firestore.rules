@@ -125,7 +125,9 @@ service cloud.firestore {
     match /referralAdminProfiles/{uid} {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['region', 'notes', 'commissions'])
+        && request.resource.data.keys().hasOnly(['region', 'notes', 'commissions', 'whishPhone'])
+        && (!('whishPhone' in request.resource.data) || (request.resource.data.whishPhone is string
+          && request.resource.data.whishPhone.matches('^([+]?[0-9]{7,15})?$')))
         && (!('commissions' in request.resource.data) || validPlan(request.resource.data.commissions))
         && request.resource.data.region is string && request.resource.data.region.size() <= 100
         && request.resource.data.notes is string && request.resource.data.notes.size() <= 500;

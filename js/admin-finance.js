@@ -6,7 +6,7 @@ import { auth } from "./auth.js";
 import { app, db } from "./firebase.js";
 import { getAllProviderRequestsAdmin } from "./services/provider-requests-service.js";
 import { getReferralPayoutsAdmin, isReferralPayoutPaid, saveReferralSettlementAdmin } from "./services/referral-payouts-service.js?v=10.1.4";
-import { createReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=11.2";
+import { createReferralAccountAdmin, archiveReferralAccountAdmin, restoreReferralAccountAdmin, getReferralAccountsAdmin, setReferralAccountActiveAdmin, updateReferralAccountAdmin } from "./services/referral-accounts-service.js?v=11.4";
 
 const $ = selector => document.querySelector(selector);
 const make = (tag, className, text) => {
@@ -77,7 +77,7 @@ function renderSummary() {
   $("#collected-total").textContent = `${money(collected)} USD`;
   $("#collection-count").textContent = approved.filter(item => Number(item.amountReceivedUsd) > 0).length.toLocaleString("en-US");
   $("#payout-total").textContent = `${money(paid)} USD`;
-  $("#referral-count").textContent = referralGroups().length.toLocaleString("en-US");
+  $("#referral-count").textContent = referralGroups().filter(g => !g.account?.archivedAt).length.toLocaleString("en-US");
 }
 
 function registrationSettlement(registration, group, payout) {
@@ -235,6 +235,7 @@ const teamSize = uid => referralAccounts.filter(item => item.leaderUid === uid).
 const accountLabel = item => item.name + " (" + item.referralCode + ")";
 function teamSummary(account) {
   if (!account) return "—";
+  if (account.archivedAt) return teamText("مؤرشف", "Archived");
   if (!account.leaderUid) return leaderTitle() + " · " + teamText("حجم الفريق", "Team size") + " " + teamSize(account.uid);
   const leader = referralAccounts.find(item => item.uid === account.leaderUid);
   return memberTitle() + " · " + (leader ? accountLabel(leader) : teamText("قائد غير متاح", "Unavailable leader"));
@@ -290,7 +291,8 @@ function referralProfileEditor(account) {
   const fields = [
     ["name", "اسم المندوب", "input", 100],
     ["region", "المنطقة", "input", 100],
-    ["notes", "ملاحظات الإدارة", "textarea", 500]
+    ["notes", "ملاحظات الإدارة", "textarea", 500],
+    ["whishPhone", teamText("رقم Whish Money (اختياري)", "Whish Money number (optional)"), "input", 30]
   ].map(([key, title, tag, maxLength]) => {
     const label = make("label");
     const field = make(tag);
@@ -304,6 +306,7 @@ function referralProfileEditor(account) {
   fields[0].required = true;
   fields[1].placeholder = "مثال: بيروت، الحمرا";
   fields[2].rows = 3;
+  Object.assign(fields[3], {type:"tel", dir:"ltr", autocomplete:"off"});
   const save = make("button", "secondary-button", "حفظ التعديلات");
   save.type = "submit";
   const feedback = make("p", "form-status");
@@ -322,8 +325,8 @@ function referralProfileEditor(account) {
     save.disabled = true;
     feedback.textContent = "جارٍ الحفظ…";
     try {
-      await updateReferralAccountAdmin(account.uid, {...changes, previousLeaderUid:account.leaderUid});
-      Object.assign(account, changes, { updatedAt:new Date() });
+      const profile = await updateReferralAccountAdmin(account.uid, {...changes, previousLeaderUid:account.leaderUid});
+      Object.assign(account, changes, profile, { updatedAt:new Date() });
       creationTeam.refresh();
       if (panel.isConnected) {
         renderReferrals(undefined, true);
@@ -343,10 +346,55 @@ function referralProfileEditor(account) {
   return panel;
 }
 
+function archiveButton(account) {
+  const button = make("button", "plain-button", teamText("أرشفة المندوب", "Archive representative"));
+  button.type = "button";
+  if (account.archivedAt) {
+    button.textContent = teamText("استعادة من الأرشيف", "Restore from archive");
+    button.onclick = async () => {
+      if (!confirm(teamText(`استعادة ${accountLabel(account)}؟ سيعود إلى فريقه السابق إن كان متاحاً. يبقى الدخول موقوفاً حتى تفعّله.`,
+        `Restore ${accountLabel(account)} to the previous team if available? Access will stay disabled until enabled.`))) return;
+      button.disabled = true;
+      try {
+        const missingLeader = await restoreReferralAccountAdmin(account);
+        showArchived = false;
+        selectedReferralCode = account.referralCode;
+        await loadFinance();
+        if (missingLeader) alert(teamText("القائد السابق غير متاح. راجع الفريق قبل تفعيل الدخول.", "Previous leader unavailable. Review the team before enabling access."));
+      } catch (error) {
+        button.disabled = false;
+        alert(error.code ? teamText("تعذّرت الاستعادة. حدّث الصفحة.", "Restore failed. Refresh the page.") : error.message);
+      }
+    };
+    return button;
+  }
+  button.onclick = async () => {
+    if (teamSize(account.uid)) return alert(teamText("انقل أعضاء الفريق قبل أرشفة القائد.", "Reassign team members first."));
+    if (!confirm(teamText(`أرشفة ${accountLabel(account)}؟ سيتوقف دخوله إلى بوابة المندوبين ويُحفظ سجله في الأرشيف مع الزبائن والدفعات. يبقى البريد والرمز محجوزين.`,
+      `Archive ${accountLabel(account)}? Portal access will stop. Customer and payment history will be archived. The email and code remain reserved.`))) return;
+    button.disabled = true;
+    try {
+      await archiveReferralAccountAdmin(account);
+      selectedReferralCode = null;
+      await loadFinance();
+    } catch (error) {
+      button.disabled = false;
+      alert(error.code ? "تعذّرت أرشفة المندوب. حدّث الصفحة وحاول مجدداً." : error.message);
+    }
+  };
+  return button;
+}
+
+let showArchived = false;
 function renderReferrals(savedRegistrationId, profileSaved = false) {
   const grid = $("#referrals-grid");
   const details = $("#referral-details");
-  const groups = referralGroups();
+  const all = referralGroups();
+  const groups = all.filter(g => Boolean(g.account?.archivedAt) === showArchived);
+  const archive = make("button", "plain-button", showArchived ? teamText("العودة للمندوبين", "Back to representatives") :
+    teamText("أرشيف المندوبين", "Archived representatives") + " (" + (all.length - groups.length) + ")");
+  archive.type = "button";
+  archive.onclick = () => { showArchived = !showArchived; selectedReferralCode = null; renderReferrals(); };
   const paidTotal = group => group.payouts.filter(isReferralPayoutPaid).reduce((sum, item) => sum + (Number(item.amountUsd) || 0), 0);
   const accountStatus = account => account ? (account.isActive === true ? "مفعّل" : "موقوف") : "غير مربوط";
   const rows = groups.map(group => {
@@ -357,10 +405,12 @@ function renderReferrals(savedRegistrationId, profileSaved = false) {
       renderReferrals();
       details.querySelector("h3").focus();
     });
-    return tableRow([group.account?.name, group.code, teamSummary(group.account), group.account?.email, group.account?.region, accountStatus(group.account),
+    const phone = make("bdi", null, group.account?.whishPhone || "—");
+    phone.dir = "ltr";
+    return tableRow([group.account?.name, group.code, phone, teamSummary(group.account), group.account?.email, group.account?.region, accountStatus(group.account),
       String(group.requests.length), money(paidTotal(group)) + " USD", button]);
   });
-  grid.replaceChildren(rows.length ? table(["اسم المندوب", "الرمز", teamText("النوع والفريق", "Role and team"), "البريد", "المنطقة", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
+  grid.replaceChildren(archive, rows.length ? table(["اسم المندوب", "الرمز", "Whish Money", teamText("النوع والفريق", "Role and team"), "البريد", "المنطقة", "حالة الدخول", "التسجيلات", "المدفوع", "التفاصيل"], rows)
     : make("p", "finance-empty", "لا يوجد مندوبون بعد."));
   const group = groups.find(item => item.code === selectedReferralCode);
   grid.hidden = Boolean(group);
@@ -387,8 +437,25 @@ function renderReferrals(savedRegistrationId, profileSaved = false) {
   const accountAction = make("button", "secondary-button", group.account ? (group.account.isActive ? "إيقاف الدخول" : "تفعيل الدخول") : "إنشاء حساب دخول");
   accountAction.type = "button";
   accountAction.addEventListener("click", () => toggleReferralAccount(group));
-  card.append(title, values, accountAction);
-  if (group.account) card.append(referralProfileEditor(group.account), referralPasswordEditor(group.account));
+  const phone = group.account?.whishPhone;
+  const whish = info("Whish Money", phone);
+  whish.querySelector("strong").dir = "ltr";
+  if (phone) {
+    const copy = make("button", "plain-button", teamText("نسخ الرقم", "Copy number"));
+    copy.type = "button";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(phone); copy.textContent = teamText("تم النسخ", "Copied"); }
+      catch { prompt("Whish Money", phone); }
+    };
+    whish.append(copy);
+  }
+  values.append(whish);
+  card.append(title, values);
+  if (!showArchived) {
+    card.append(accountAction);
+    if (group.account) card.append(referralProfileEditor(group.account), referralPasswordEditor(group.account));
+  }
+  if (group.account) card.append(archiveButton(group.account));
   if (profileSaved) {
     const notice = make("p", "form-status", "تم حفظ معلومات المندوب.");
     notice.setAttribute("role", "status");
@@ -480,6 +547,11 @@ async function loadFinance(savedRegistrationId) {
 }
 
 $("#finance-search").addEventListener("input", renderCollections);
+const whishLabel = make("label");
+const newPhone = make("input");
+Object.assign(newPhone, {type:"tel", dir:"ltr", autocomplete:"off", maxLength:30, id:"new-referral-whish"});
+whishLabel.append(make("span", null, teamText("رقم Whish Money (اختياري)", "Whish Money number (optional)")), newPhone);
+$("#new-referral-region").closest("label").before(whishLabel);
 const creationTeam = teamControls($("#create-referral-form"));
 const creationRates = commissionEditor($("#create-referral-form"));
 $("#new-referral-code").addEventListener("input", event => { event.target.value = event.target.value.toUpperCase(); });
@@ -495,6 +567,7 @@ $("#create-referral-form").addEventListener("submit", async event => {
     if (referralAccounts.some(item => item.referralCode?.trim().toUpperCase() === code)) throw new Error("رمز المندوب مستخدم مسبقاً.");
     await createReferralAccountAdmin({
       leaderUid:creationTeam.value(), commissions:creationRates.read(),
+      whishPhone:newPhone.value,
       name:$("#new-referral-name").value, referralCode:$("#new-referral-code").value,
       email:$("#new-referral-email").value, password:$("#new-referral-password").value,
       region:$("#new-referral-region").value, notes:$("#new-referral-notes").value
