@@ -1,7 +1,8 @@
 import { businessVideo } from "./business-video.js?v=1";
 import { reviewCollection } from "./collection-preview.js?v=1";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { doc, getDoc, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import { saveProfileReceipt } from "./profile-receipt.js?v=1";
 import { auth } from "./auth.js";
 import { db, storage } from "./firebase.js";
 import { getDownloadURL, ref, uploadBytes } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-storage.js";
@@ -313,6 +314,9 @@ function editProvider(item) {
   const amount = field("amountReceivedUsd", "المبلغ المقبوض بالدولار", "number");
   amount.min = "0";
   amount.step = "0.01";
+  amount.value = item.amountReceivedUsd ?? 0;
+  amount.required = true;
+  amount.after(make("small", "", "إجمالي المقبوض للتسجيل، وليس دفعة إضافية. صفر يعني إعفاء. العمولات تبقى يدوية."));
   field("isActive", "منشور", "checkbox");
   field("isVerified", "بيانات التواصل مراجَعة", "checkbox");
 
@@ -348,6 +352,14 @@ function editProvider(item) {
     changes.specialtyIds = [...specialty.selectedOptions].map(option => option.value);
     changes.providedItems = changes.providedItems.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
     changes.amountReceivedUsd = Number(amount.value);
+    const previous = Number(item.amountReceivedUsd ?? 0);
+    const receiptChanged = changes.amountReceivedUsd !== previous;
+    if (!receiptChanged) delete changes.amountReceivedUsd;
+    if (receiptChanged && !item.publishedFromRequestId) {
+      status.textContent = "لا يوجد طلب تسجيل مرتبط بهذا البروفايل. تعذّر تعديل المقبوض.";
+      return;
+    }
+    if (receiptChanged && !confirm(`تعديل إجمالي المقبوض لـ ${item.name} من ${previous} إلى ${changes.amountReceivedUsd} دولار في البروفايل وسجل المقبوضات؟ لن تتغيّر دفعات المندوبين.`)) return;
     changes.referralCode = changes.referralCode.toUpperCase();
     if (!changes.name || changes.providedItems.length > 10 || changes.providedItems.some(value => value.length > 40)) {
       status.textContent = "أدخل اسماً صالحاً وحتى 10 بنود، بحد أقصى 40 حرفاً للبند.";
@@ -367,7 +379,14 @@ function editProvider(item) {
         }
         Object.assign(changes, uploadedLogo);
       }
-      await updateProviderAdmin(item.id, changes);
+      if (receiptChanged) {
+        const billing = await runTransaction(db, tx => saveProfileReceipt(tx,
+          doc(db, "providers", item.id), doc(db, "providerRequests", item.publishedFromRequestId),
+          previous, changes, serverTimestamp()));
+        Object.assign(item, billing);
+      } else {
+        await updateProviderAdmin(item.id, changes);
+      }
       Object.assign(item, changes);
       providers.sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
       dialog.close();
@@ -377,7 +396,7 @@ function editProvider(item) {
       console.error(error);
       status.textContent = file && !uploadedLogo
         ? "تعذّر تجهيز الصورة أو رفعها. جرّب مجدداً أو اختر صورة أخرى."
-        : "تعذر حفظ التعديلات. حاول مجدداً.";
+        : (receiptChanged && !error.code && error.message) || "تعذر حفظ التعديلات. حاول مجدداً.";
       save.disabled = cancel.disabled = picker.disabled = undo.disabled = false;
       fields.imageUrl.disabled = Boolean(file);
     }
